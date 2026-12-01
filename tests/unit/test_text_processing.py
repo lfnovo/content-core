@@ -243,6 +243,18 @@ class TestLossMeasurement:
     def test_converted_length_unclosed_fence_runs_to_the_end(self):
         assert _converted_text_length("~~~\n[a](http://x)\nmore") == len("ahttpxmore")
 
+    def test_converted_length_indented_fence_line_does_not_close_block(self):
+        markdown = "```\n    ```\n[a](http://x)\n```\n[b](http://yyyy)"
+        assert _converted_text_length(markdown) == len("ahttpx") + len("b")
+
+    def test_converted_length_fence_indented_up_to_three_spaces_closes_block(self):
+        markdown = "```\n[a](http://x)\n   ```\n[b](http://y)"
+        assert _converted_text_length(markdown) == len("ahttpx") + len("b")
+
+    def test_converted_length_closing_fence_needs_same_character_and_length(self):
+        markdown = "````\n[a](http://x)\n```\n~~~~\n[b](http://y)"
+        assert _converted_text_length(markdown) == len("ahttpxbhttpy")
+
     def test_converted_length_keeps_inline_code_as_is(self):
         markdown = "Use `[a](http://x)` and [b](http://y)"
         assert _converted_text_length(markdown) == len("Use") + len("ahttpx") + len("and") + 1
