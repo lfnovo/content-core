@@ -10,15 +10,26 @@ from content_core.logging import logger
 from content_core.common.state import ExtractionOutput
 
 
-# Minimum number of structural HTML tags required to trigger conversion
-# A threshold of 2 avoids false positives from stray tags like a single <br>
+# Minimum number of closed structural elements (an opening tag with a matching
+# closing tag after it) required to treat text as HTML. Prose that merely quotes
+# tags ("wrap it in <div> and <span>") has openers but no closers.
 HTML_DETECTION_THRESHOLD = 2
 
-# HTML tags that indicate meaningful structure
+# Non-void HTML tags that indicate meaningful structure. The name must end at a
+# word boundary so that <body>, <abbr> or <blink> do not count as <b> or <a>.
 HTML_STRUCTURAL_TAGS = re.compile(
-    r"<(p|div|h[1-6]|ul|ol|li|strong|em|b|i|a|code|pre|blockquote|table|thead|tbody|tr|td|th|article|section|header|footer|nav|span|br)[^>]*>",
+    r"<(p|div|h[1-6]|ul|ol|li|strong|em|b|i|a|code|pre|blockquote|table|thead|tbody|tr|td|th|article|section|header|footer|nav|span)(?=[\s/>])[^>]*>",
     re.IGNORECASE,
 )
+
+HTML_STRUCTURAL_CLOSING_TAGS = re.compile(
+    r"</(p|div|h[1-6]|ul|ol|li|strong|em|b|i|a|code|pre|blockquote|table|thead|tbody|tr|td|th|article|section|header|footer|nav|span)\s*>",
+    re.IGNORECASE,
+)
+
+# If converting detected HTML to markdown keeps less than this share of the
+# visible text, the conversion is discarded and the original text is returned.
+HTML_MIN_RETAINED_RATIO = 0.5
 
 
 # A document that opens with a doctype or <html> tag is HTML regardless of how
@@ -51,18 +62,35 @@ def _decode_text_file(raw: bytes) -> str:
 
 def detect_html(content: str) -> bool:
     """
-    Detect if content contains meaningful HTML structure.
+    Detect if content is an HTML document or fragment.
+
+    Text is treated as HTML when it opens with a doctype or <html> tag, or when
+    it contains at least HTML_DETECTION_THRESHOLD closed structural elements
+    (an opening tag followed somewhere later by its closing tag). Opening tags
+    alone are not enough: prose about HTML routinely quotes them.
 
     Args:
         content: Text content to analyze
 
     Returns:
-        True if at least HTML_DETECTION_THRESHOLD structural tags are found
+        True if the content looks like HTML
     """
     if HTML_DOCUMENT_START.match(content):
         return True
-    matches = HTML_STRUCTURAL_TAGS.findall(content)
-    return len(matches) >= HTML_DETECTION_THRESHOLD
+
+    last_close: dict[str, int] = {}
+    for match in HTML_STRUCTURAL_CLOSING_TAGS.finditer(content):
+        last_close[match.group(1).lower()] = match.start()
+    if not last_close:
+        return False
+
+    closed = 0
+    for match in HTML_STRUCTURAL_TAGS.finditer(content):
+        if last_close.get(match.group(1).lower(), -1) > match.start():
+            closed += 1
+            if closed >= HTML_DETECTION_THRESHOLD:
+                return True
+    return False
 
 
 TITLE_RE = re.compile(
@@ -73,6 +101,10 @@ TITLE_RE = re.compile(
 # <head> carries metadata (title, scripts, styles) that markdownify would
 # otherwise render as text at the top of the body.
 HEAD_RE = re.compile(r"<head[^>]*>.*?</head>", re.IGNORECASE | re.DOTALL)
+
+HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+HTML_SCRIPT_STYLE_RE = re.compile(r"<(script|style)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
+HTML_ANY_TAG_RE = re.compile(r"<[!/?]?[A-Za-z][^>]*>")
 
 
 def extract_html_title(content: str) -> str:
@@ -87,6 +119,24 @@ def extract_html_title(content: str) -> str:
 def strip_html_head(content: str) -> str:
     """Remove the <head>...</head> block so its contents don't leak into the body."""
     return HEAD_RE.sub("", content, count=1)
+
+
+def _text_length(text: str) -> int:
+    """Number of non-whitespace characters."""
+    return len("".join(text.split()))
+
+
+def _visible_text_length(html_content: str) -> int:
+    """Non-whitespace characters a faithful conversion should keep.
+
+    Ignores what markdownify legitimately discards: <head>, comments and closed
+    <script>/<style> elements, plus the markup itself.
+    """
+    text = strip_html_head(html_content)
+    text = HTML_COMMENT_RE.sub("", text)
+    text = HTML_SCRIPT_STYLE_RE.sub("", text)
+    text = HTML_ANY_TAG_RE.sub("", text)
+    return _text_length(html.unescape(text))
 
 
 async def extract_text_file(file_path: str, config: ContentCoreConfig) -> ExtractionOutput:
@@ -122,6 +172,18 @@ async def process_text(content: str, config: ContentCoreConfig) -> ExtractionOut
         try:
             title = extract_html_title(content)
             converted = md(strip_html_head(content), heading_style="ATX", bullets="-")
+            expected = _visible_text_length(content)
+            retained = _text_length(converted)
+            if expected and retained < expected * HTML_MIN_RETAINED_RATIO:
+                logger.warning(
+                    f"HTML conversion kept only {retained} of {expected} text characters "
+                    "(unclosed <script>/<style> or quoted tags?); keeping original content"
+                )
+                return ExtractionOutput(
+                    content=content,
+                    source_type="text",
+                    identified_type="text/plain",
+                )
             return ExtractionOutput(
                 content=converted,
                 title=title,

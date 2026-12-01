@@ -20,6 +20,17 @@ def config():
     return ContentCoreConfig()
 
 
+# Reproduction from lfnovo/content-core#105: prose that quotes HTML tags.
+ISSUE_105_TEXT = (
+    "# A paper about web scrapers\n"
+    'The page is wrapped in <html> and the title sits in <div class="title"> '
+    "with a <span> inside. We parse the DOM with BeautifulSoup.\n\n"
+    "We filter out all DOM element nodes with <script> and <style>, as well as "
+    "delete all attributes.\n\n"
+    "Paragraph three, after the tag. Lorem ipsum dolor sit amet."
+)
+
+
 class TestProcessText:
     async def test_plain_text_returned_unchanged(self, config):
         result = await process_text("Hello, world!", config)
@@ -40,6 +51,46 @@ class TestProcessText:
         result = await process_text(text, config)
         # Only 1 tag, below threshold of 2
         assert result.content == text
+
+    async def test_prose_quoting_html_tags_returned_in_full(self, config):
+        result = await process_text(ISSUE_105_TEXT, config)
+        assert result.content == ISSUE_105_TEXT
+        assert "Paragraph three, after the tag." in result.content
+
+    async def test_conversion_losing_most_text_keeps_original(self, config):
+        # Well-formed elements trip detection, then an unclosed <script> makes
+        # markdownify drop everything after it.
+        text = (
+            "<p>Intro paragraph.</p><p>Second paragraph.</p>"
+            "<p>The parser sees <script> here and swallows the rest. "
+            + "Important trailing content. " * 20
+            + "</p>"
+        )
+        assert detect_html(text) is True
+        result = await process_text(text, config)
+        assert result.content == text
+        assert result.source_type == "text"
+        assert result.identified_type == "text/plain"
+
+    async def test_loss_guard_logs_warning(self, config):
+        text = "<p>Intro.</p><p>Second.</p><p>x <script> " + "lost words " * 40 + "</p>"
+        with patch("content_core.processors.text.logger") as mock_logger:
+            await process_text(text, config)
+        mock_logger.warning.assert_called_once()
+
+    async def test_scripts_styles_and_head_are_not_counted_as_loss(self, config):
+        html = (
+            "<html><head><title>T</title><style>"
+            + "p { color: red; } " * 50
+            + "</style></head><body><h1>Heading</h1><p>Body text.</p>"
+            "<script>" + "var x = 1; " * 50 + "</script></body></html>"
+        )
+        result = await process_text(html, config)
+        assert result.title == "T"
+        assert "Heading" in result.content
+        assert "Body text." in result.content
+        assert "var x" not in result.content
+        assert "color: red" not in result.content
 
     async def test_empty_string_returns_empty_output(self, config):
         result = await process_text("", config)
@@ -75,6 +126,27 @@ class TestDetectHtml:
 
     def test_html_mentioned_mid_text_not_detected(self):
         assert detect_html("the <html> tag is where a document starts") is False
+
+    def test_prose_quoting_unclosed_tags_not_detected(self):
+        assert detect_html(ISSUE_105_TEXT) is False
+
+    def test_quoted_opening_tags_without_closers_not_detected(self):
+        assert detect_html("Use <div> and <span> and <p> to lay out a page.") is False
+
+    def test_tag_names_are_matched_whole(self):
+        assert detect_html("<body> and <abbr> and <blink> are not structural") is False
+
+    def test_closed_elements_detected(self):
+        assert detect_html("<div>one</div>\n<span>two</span>") is True
+
+    def test_nested_closed_elements_detected(self):
+        assert detect_html("<div><p>nested</p></div>") is True
+
+    def test_closing_tag_before_opening_tag_not_counted(self):
+        assert detect_html("</p> stray, then <p> and <div> with no closers") is False
+
+    def test_unclosed_paragraphs_with_one_final_closer_detected(self):
+        assert detect_html("<p>one<p>two</p>") is True
 
 
 class TestExtractTextFile:
