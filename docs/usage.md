@@ -167,7 +167,7 @@ result = await content_core.extract_content(
 )
 ```
 
-Text counts as HTML when it starts with a doctype or `<html>`, or contains at least two closed elements such as `<p>...</p>`. Plain text that only quotes tags (`use <div> and <span>`) is returned as-is, and so is any text whose conversion would lose most of its content (a warning is logged).
+Text counts as HTML when it starts with a doctype or `<html>`, or contains at least two closed elements such as `<p>...</p>`. Plain text that only quotes tags (`use <div> and <span>`) is returned as-is, and so is any text whose conversion would lose most of its content (a warning is logged). Link URLs and image alt text do not count towards that content, so they cannot hide lost text.
 
 ## Configuration
 

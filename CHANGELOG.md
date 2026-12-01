@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- Plain text that quotes HTML tags is no longer converted as HTML (#105). Text is treated as HTML only when it starts with a doctype or `<html>`, or contains at least two closed structural elements. A quoted `<script>` or `<style>` could previously drop the rest of the document. If a conversion would still drop most of the visible text, the original text is kept and a warning is logged.
+- Plain text that quotes HTML tags is no longer converted as HTML (#105). Text is treated as HTML only when it starts with a doctype or `<html>`, or contains at least two closed structural elements. A quoted `<script>` or `<style>` could previously drop the rest of the document. If a conversion would still drop most of the visible text, the original text is kept and a warning is logged. The loss check does not count link destinations or image alt text, and counts code blocks and inline code as text.
 - DOCX extraction keeps tables, as markdown tables in their place in the document, and the text of hyperlinks, written as `[text](url)`. Tables were left out entirely, and a linked phrase disappeared from its paragraph.
 - PPTX extraction keeps the text of grouped shapes, nested groups included, and of slide tables, written as markdown tables. Only shapes with text of their own were read, so both were lost.
 
