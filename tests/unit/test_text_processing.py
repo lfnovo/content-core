@@ -9,6 +9,7 @@ from content_core.common.exceptions import FileOperationError
 from content_core.config import ContentCoreConfig
 from content_core.processors.text import (
     _converted_text_length,
+    _visible_text_length,
     detect_html,
     extract_html_title,
     extract_text_file,
@@ -90,6 +91,17 @@ class TestProcessText:
         result = await process_text(text, config)
         assert "Hello visible world." in result.content
         assert "attribute words" not in result.content
+
+    async def test_gt_in_quoted_attribute_of_link_converts_to_just_the_text(self, config):
+        text = (
+            '<html><div data-note="x > this is a long attribute value">OK</div>'
+            '<a title="a > long title text here" href="https://example.com/">OK2</a></html>'
+        )
+        result = await process_text(text, config)
+        assert "attribute value" not in result.content
+        assert "OK" in result.content
+        assert "OK2" in result.content
+        assert "<div" not in result.content
 
     async def test_image_alt_text_does_not_mask_lost_text(self, config):
         alt = "alt words " * 40
@@ -204,6 +216,22 @@ class TestDetectHtml:
 
 
 class TestLossMeasurement:
+    def test_visible_text_ignores_markup_comments_scripts_and_head(self):
+        text = (
+            "<head><title>T</title></head><!-- hidden --><p class='x'>Ab1</p>"
+            "<script>var x = 1;</script><style>p{}</style>&amp;c"
+        )
+        assert _visible_text_length(text) == 4
+
+    def test_visible_text_keeps_unclosed_constructs_as_text(self):
+        assert _visible_text_length("<p>a</p><script>bcd") == 4
+        assert _visible_text_length("<p>a</p><!-- bcd") == 4
+        assert _visible_text_length("a < b and c > d") == 7
+
+    def test_visible_text_skips_gt_inside_quoted_attributes(self):
+        assert _visible_text_length('<div data-note="x > long value">OK</div>') == 2
+        assert _visible_text_length("<a title='a > b'>OK</a>") == 2
+
     def test_converted_length_ignores_link_destinations_and_image_alt(self):
         markdown = "See [the link](https://example.com/abc) and ![alt text](img.png) end"
         assert _converted_text_length(markdown) == len("Seethelinkandend")
@@ -220,12 +248,51 @@ class TestLossMeasurement:
         assert _converted_text_length(markdown) == len("Use") + len("ahttpx") + len("and") + 1
 
 
+def _pad(opener: str, count: int = 20_000, size: int = 1_000_000) -> str:
+    return (opener + "x" * (size // count - len(opener))) * count
+
+
+# Roughly 1 MB inputs with 20,000 unclosed openers. Scans that look ahead for a
+# terminator from every opener take minutes on these; linear ones take well
+# under a second.
+ADVERSARIAL_INPUTS = {
+    "unclosed_script": "<p>a</p><p>b</p>" + _pad("<script>"),
+    "unclosed_style": "<p>a</p><p>b</p>" + _pad("<style>"),
+    "unclosed_comment": "<p>a</p><p>b</p>" + _pad("<!--"),
+    "unterminated_tag": "<!doctype html>" + _pad("<x"),
+    "unterminated_structural_tag": _pad("<p "),
+    "unclosed_quote": "<p>a</p><p>b</p>" + _pad('<a title="'),
+    "unclosed_head": "<p>a</p><p>b</p>" + _pad("<head>"),
+    "unclosed_title": "<p>a</p><p>b</p>" + _pad("<title>"),
+    "closed_comments_without_document": "<!--a-->" * 120_000,
+    "many_openers_no_closers": _pad("<div>"),
+}
+ADVERSARIAL_TIME_LIMIT_SECONDS = 5.0
+
+
 class TestAdversarialInput:
+    @pytest.mark.parametrize("name", ADVERSARIAL_INPUTS)
+    async def test_process_text_stays_linear(self, config, name):
+        text = ADVERSARIAL_INPUTS[name]
+        started = time.perf_counter()
+        await process_text(text, config)
+        assert time.perf_counter() - started < ADVERSARIAL_TIME_LIMIT_SECONDS
+
+    @pytest.mark.parametrize("name", ADVERSARIAL_INPUTS)
+    def test_scans_stay_linear(self, name):
+        text = ADVERSARIAL_INPUTS[name]
+        started = time.perf_counter()
+        detect_html(text)
+        _visible_text_length(text)
+        extract_html_title(text)
+        strip_html_head(text)
+        assert time.perf_counter() - started < ADVERSARIAL_TIME_LIMIT_SECONDS
+
     @pytest.mark.parametrize("markdown", ["`" * 1_000_000, "](" * 500_000, "![a" * 300_000, "```\n" * 200_000])
     def test_converted_length_stays_linear(self, markdown):
         started = time.perf_counter()
         _converted_text_length(markdown)
-        assert time.perf_counter() - started < 5.0
+        assert time.perf_counter() - started < ADVERSARIAL_TIME_LIMIT_SECONDS
 
 
 class TestExtractTextFile:
