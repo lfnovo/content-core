@@ -1,5 +1,6 @@
 """Unit tests for content_core.processors.text."""
 
+import time
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -7,6 +8,8 @@ import pytest
 from content_core.common.exceptions import FileOperationError
 from content_core.config import ContentCoreConfig
 from content_core.processors.text import (
+    _converted_text_length,
+    _visible_text_length,
     detect_html,
     extract_html_title,
     extract_text_file,
@@ -18,6 +21,17 @@ from content_core.processors.text import (
 @pytest.fixture
 def config():
     return ContentCoreConfig()
+
+
+# Reproduction from lfnovo/content-core#105: prose that quotes HTML tags.
+ISSUE_105_TEXT = (
+    "# A paper about web scrapers\n"
+    'The page is wrapped in <html> and the title sits in <div class="title"> '
+    "with a <span> inside. We parse the DOM with BeautifulSoup.\n\n"
+    "We filter out all DOM element nodes with <script> and <style>, as well as "
+    "delete all attributes.\n\n"
+    "Paragraph three, after the tag. Lorem ipsum dolor sit amet."
+)
 
 
 class TestProcessText:
@@ -40,6 +54,99 @@ class TestProcessText:
         result = await process_text(text, config)
         # Only 1 tag, below threshold of 2
         assert result.content == text
+
+    async def test_prose_quoting_html_tags_returned_in_full(self, config):
+        result = await process_text(ISSUE_105_TEXT, config)
+        assert result.content == ISSUE_105_TEXT
+        assert "Paragraph three, after the tag." in result.content
+
+    async def test_conversion_losing_most_text_keeps_original(self, config):
+        # Well-formed elements trip detection, then an unclosed <script> makes
+        # markdownify drop everything after it.
+        text = (
+            "<p>Intro paragraph.</p><p>Second paragraph.</p>"
+            "<p>The parser sees <script> here and swallows the rest. "
+            + "Important trailing content. " * 20
+            + "</p>"
+        )
+        assert detect_html(text) is True
+        result = await process_text(text, config)
+        assert result.content == text
+        assert result.source_type == "text"
+        assert result.identified_type == "text/plain"
+
+    async def test_long_link_destination_does_not_mask_lost_text(self, config):
+        href = "https://example.com/" + "a" * 500
+        text = (
+            f'<p>Intro.</p><p>See <a href="{href}">the link</a>.</p>'
+            "<p>x <script> " + "lost words " * 40 + "</p>"
+        )
+        assert detect_html(text) is True
+        result = await process_text(text, config)
+        assert result.content == text
+
+    async def test_gt_in_quoted_attribute_is_not_counted_as_text(self, config):
+        title = "a > " + "attribute words " * 30
+        text = f'<p title="{title}">Hello visible world.</p><p>Second paragraph.</p>'
+        result = await process_text(text, config)
+        assert "Hello visible world." in result.content
+        assert "attribute words" not in result.content
+
+    async def test_gt_in_quoted_attribute_of_link_converts_to_just_the_text(self, config):
+        text = (
+            '<html><div data-note="x > this is a long attribute value">OK</div>'
+            '<a title="a > long title text here" href="https://example.com/">OK2</a></html>'
+        )
+        result = await process_text(text, config)
+        assert "attribute value" not in result.content
+        assert "OK" in result.content
+        assert "OK2" in result.content
+        assert "<div" not in result.content
+
+    async def test_image_alt_text_does_not_mask_lost_text(self, config):
+        alt = "alt words " * 40
+        text = (
+            f'<p>Intro.</p><p>Look <img src="a.png" alt="{alt}"> here.</p>'
+            "<p>x <script> " + "lost words " * 10 + "</p>"
+        )
+        result = await process_text(text, config)
+        assert result.content == text
+
+    async def test_markdown_link_example_in_pre_block_converts(self, config):
+        url = "https://example.com/" + "a" * 300
+        text = f"<p>Intro.</p><pre>[label]({url})</pre><p>Tail.</p>"
+        result = await process_text(text, config)
+        assert result.content != text
+        assert f"[label]({url})" in result.content
+        assert "<pre>" not in result.content
+
+    async def test_markdown_link_example_in_inline_code_converts(self, config):
+        url = "https://example.com/" + "a" * 300
+        text = f"<p>Use <code>[label]({url})</code> syntax.</p><p>Tail.</p>"
+        result = await process_text(text, config)
+        assert result.content != text
+        assert f"`[label]({url})`" in result.content
+        assert "<code>" not in result.content
+
+    async def test_loss_guard_logs_warning(self, config):
+        text = "<p>Intro.</p><p>Second.</p><p>x <script> " + "lost words " * 40 + "</p>"
+        with patch("content_core.processors.text.logger") as mock_logger:
+            await process_text(text, config)
+        mock_logger.warning.assert_called_once()
+
+    async def test_scripts_styles_and_head_are_not_counted_as_loss(self, config):
+        html = (
+            "<html><head><title>T</title><style>"
+            + "p { color: red; } " * 50
+            + "</style></head><body><h1>Heading</h1><p>Body text.</p>"
+            "<script>" + "var x = 1; " * 50 + "</script></body></html>"
+        )
+        result = await process_text(html, config)
+        assert result.title == "T"
+        assert "Heading" in result.content
+        assert "Body text." in result.content
+        assert "var x" not in result.content
+        assert "color: red" not in result.content
 
     async def test_empty_string_returns_empty_output(self, config):
         result = await process_text("", config)
@@ -75,6 +182,130 @@ class TestDetectHtml:
 
     def test_html_mentioned_mid_text_not_detected(self):
         assert detect_html("the <html> tag is where a document starts") is False
+
+    def test_prose_quoting_unclosed_tags_not_detected(self):
+        assert detect_html(ISSUE_105_TEXT) is False
+
+    def test_quoted_opening_tags_without_closers_not_detected(self):
+        assert detect_html("Use <div> and <span> and <p> to lay out a page.") is False
+
+    @pytest.mark.parametrize(
+        "text",
+        ["<body>one</b> <body>two</b>", "<abbr>one</a> <blink>two</b>"],
+    )
+    def test_tag_names_are_matched_whole(self, text):
+        assert detect_html(text) is False
+
+    def test_repeated_openers_with_one_closer_not_detected(self):
+        assert detect_html("Quote <div> and <div> then </div> in prose.") is False
+
+    def test_each_closer_pairs_with_one_opener(self):
+        assert detect_html("<div>one<div>two</div></div>") is True
+
+    def test_closed_elements_detected(self):
+        assert detect_html("<div>one</div>\n<span>two</span>") is True
+
+    def test_nested_closed_elements_detected(self):
+        assert detect_html("<div><p>nested</p></div>") is True
+
+    def test_closing_tag_before_opening_tag_not_counted(self):
+        assert detect_html("</p> stray, then <p> and <div> with no closers") is False
+
+    def test_unclosed_paragraphs_with_one_final_closer_not_detected(self):
+        assert detect_html("<p>one<p>two</p>") is False
+
+
+class TestLossMeasurement:
+    def test_visible_text_ignores_markup_comments_scripts_and_head(self):
+        text = (
+            "<head><title>T</title></head><!-- hidden --><p class='x'>Ab1</p>"
+            "<script>var x = 1;</script><style>p{}</style>&amp;c"
+        )
+        assert _visible_text_length(text) == 4
+
+    def test_visible_text_keeps_unclosed_constructs_as_text(self):
+        assert _visible_text_length("<p>a</p><script>bcd") == 4
+        assert _visible_text_length("<p>a</p><!-- bcd") == 4
+        assert _visible_text_length("a < b and c > d") == 7
+
+    def test_visible_text_skips_gt_inside_quoted_attributes(self):
+        assert _visible_text_length('<div data-note="x > long value">OK</div>') == 2
+        assert _visible_text_length("<a title='a > b'>OK</a>") == 2
+
+    def test_converted_length_ignores_link_destinations_and_image_alt(self):
+        markdown = "See [the link](https://example.com/abc) and ![alt text](img.png) end"
+        assert _converted_text_length(markdown) == len("Seethelinkandend")
+
+    def test_converted_length_keeps_fenced_code_as_is(self):
+        markdown = "Intro\n\n```\n[a](http://x)\n```\n\nTail [b](http://y)"
+        assert _converted_text_length(markdown) == len("Intro") + len("ahttpx") + len("Tail") + 1
+
+    def test_converted_length_unclosed_fence_runs_to_the_end(self):
+        assert _converted_text_length("~~~\n[a](http://x)\nmore") == len("ahttpxmore")
+
+    def test_converted_length_indented_fence_line_does_not_close_block(self):
+        markdown = "```\n    ```\n[a](http://x)\n```\n[b](http://yyyy)"
+        assert _converted_text_length(markdown) == len("ahttpx") + len("b")
+
+    def test_converted_length_fence_indented_up_to_three_spaces_closes_block(self):
+        markdown = "```\n[a](http://x)\n   ```\n[b](http://y)"
+        assert _converted_text_length(markdown) == len("ahttpx") + len("b")
+
+    def test_converted_length_closing_fence_needs_same_character_and_length(self):
+        markdown = "````\n[a](http://x)\n```\n~~~~\n[b](http://y)"
+        assert _converted_text_length(markdown) == len("ahttpxbhttpy")
+
+    def test_converted_length_keeps_inline_code_as_is(self):
+        markdown = "Use `[a](http://x)` and [b](http://y)"
+        assert _converted_text_length(markdown) == len("Use") + len("ahttpx") + len("and") + 1
+
+
+def _pad(opener: str, count: int = 20_000, size: int = 1_000_000) -> str:
+    return (opener + "x" * (size // count - len(opener))) * count
+
+
+# Roughly 1 MB inputs with 20,000 unclosed openers. Scans that look ahead for a
+# terminator from every opener take minutes on these; linear ones take well
+# under a second. The bound is generous so a loaded CI runner cannot trip it,
+# yet far below the quadratic runtime (over 40 s per input on the old scans).
+ADVERSARIAL_INPUTS = {
+    "unclosed_script": "<p>a</p><p>b</p>" + _pad("<script>"),
+    "unclosed_style": "<p>a</p><p>b</p>" + _pad("<style>"),
+    "unclosed_comment": "<p>a</p><p>b</p>" + _pad("<!--"),
+    "unterminated_tag": "<!doctype html>" + _pad("<x"),
+    "unterminated_structural_tag": _pad("<p "),
+    "unclosed_quote": "<p>a</p><p>b</p>" + _pad('<a title="'),
+    "unclosed_head": "<p>a</p><p>b</p>" + _pad("<head>"),
+    "unclosed_title": "<p>a</p><p>b</p>" + _pad("<title>"),
+    "closed_comments_without_document": "<!--a-->" * 120_000,
+    "many_openers_no_closers": _pad("<div>"),
+}
+ADVERSARIAL_TIME_LIMIT_SECONDS = 30.0
+
+
+class TestAdversarialInput:
+    @pytest.mark.parametrize("name", ADVERSARIAL_INPUTS)
+    async def test_process_text_stays_linear(self, config, name):
+        text = ADVERSARIAL_INPUTS[name]
+        started = time.perf_counter()
+        await process_text(text, config)
+        assert time.perf_counter() - started < ADVERSARIAL_TIME_LIMIT_SECONDS
+
+    @pytest.mark.parametrize("name", ADVERSARIAL_INPUTS)
+    def test_scans_stay_linear(self, name):
+        text = ADVERSARIAL_INPUTS[name]
+        started = time.perf_counter()
+        detect_html(text)
+        _visible_text_length(text)
+        extract_html_title(text)
+        strip_html_head(text)
+        assert time.perf_counter() - started < ADVERSARIAL_TIME_LIMIT_SECONDS
+
+    @pytest.mark.parametrize("markdown", ["`" * 1_000_000, "](" * 500_000, "![a" * 300_000, "```\n" * 200_000])
+    def test_converted_length_stays_linear(self, markdown):
+        started = time.perf_counter()
+        _converted_text_length(markdown)
+        assert time.perf_counter() - started < ADVERSARIAL_TIME_LIMIT_SECONDS
 
 
 class TestExtractTextFile:
