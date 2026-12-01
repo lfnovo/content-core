@@ -72,6 +72,23 @@ class TestProcessText:
         assert result.source_type == "text"
         assert result.identified_type == "text/plain"
 
+    async def test_long_link_destination_does_not_mask_lost_text(self, config):
+        href = "https://example.com/" + "a" * 500
+        text = (
+            f'<p>Intro.</p><p>See <a href="{href}">the link</a>.</p>'
+            "<p>x <script> " + "lost words " * 40 + "</p>"
+        )
+        assert detect_html(text) is True
+        result = await process_text(text, config)
+        assert result.content == text
+
+    async def test_gt_in_quoted_attribute_is_not_counted_as_text(self, config):
+        title = "a > " + "attribute words " * 30
+        text = f'<p title="{title}">Hello visible world.</p><p>Second paragraph.</p>'
+        result = await process_text(text, config)
+        assert "Hello visible world." in result.content
+        assert "attribute words" not in result.content
+
     async def test_loss_guard_logs_warning(self, config):
         text = "<p>Intro.</p><p>Second.</p><p>x <script> " + "lost words " * 40 + "</p>"
         with patch("content_core.processors.text.logger") as mock_logger:
@@ -133,8 +150,18 @@ class TestDetectHtml:
     def test_quoted_opening_tags_without_closers_not_detected(self):
         assert detect_html("Use <div> and <span> and <p> to lay out a page.") is False
 
-    def test_tag_names_are_matched_whole(self):
-        assert detect_html("<body> and <abbr> and <blink> are not structural") is False
+    @pytest.mark.parametrize(
+        "text",
+        ["<body>one</b> <body>two</b>", "<abbr>one</a> <blink>two</b>"],
+    )
+    def test_tag_names_are_matched_whole(self, text):
+        assert detect_html(text) is False
+
+    def test_repeated_openers_with_one_closer_not_detected(self):
+        assert detect_html("Quote <div> and <div> then </div> in prose.") is False
+
+    def test_each_closer_pairs_with_one_opener(self):
+        assert detect_html("<div>one<div>two</div></div>") is True
 
     def test_closed_elements_detected(self):
         assert detect_html("<div>one</div>\n<span>two</span>") is True
@@ -145,8 +172,8 @@ class TestDetectHtml:
     def test_closing_tag_before_opening_tag_not_counted(self):
         assert detect_html("</p> stray, then <p> and <div> with no closers") is False
 
-    def test_unclosed_paragraphs_with_one_final_closer_detected(self):
-        assert detect_html("<p>one<p>two</p>") is True
+    def test_unclosed_paragraphs_with_one_final_closer_not_detected(self):
+        assert detect_html("<p>one<p>two</p>") is False
 
 
 class TestExtractTextFile:

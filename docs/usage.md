@@ -167,6 +167,8 @@ result = await content_core.extract_content(
 )
 ```
 
+Text counts as HTML when it starts with a doctype or `<html>`, or contains at least two closed elements such as `<p>...</p>`. Plain text that only quotes tags (`use <div> and <span>`) is returned as-is, and so is any text whose conversion would lose most of its content (a warning is logged).
+
 ## Configuration
 
 Content Core uses `ContentCoreConfig` backed by pydantic-settings. Configuration is resolved in priority order:

@@ -17,18 +17,20 @@ HTML_DETECTION_THRESHOLD = 2
 
 # Non-void HTML tags that indicate meaningful structure. The name must end at a
 # word boundary so that <body>, <abbr> or <blink> do not count as <b> or <a>.
-HTML_STRUCTURAL_TAGS = re.compile(
-    r"<(p|div|h[1-6]|ul|ol|li|strong|em|b|i|a|code|pre|blockquote|table|thead|tbody|tr|td|th|article|section|header|footer|nav|span)(?=[\s/>])[^>]*>",
-    re.IGNORECASE,
+_STRUCTURAL_TAG_NAMES = (
+    r"p|div|h[1-6]|ul|ol|li|strong|em|b|i|a|code|pre|blockquote|table|thead|tbody"
+    r"|tr|td|th|article|section|header|footer|nav|span"
 )
 
-HTML_STRUCTURAL_CLOSING_TAGS = re.compile(
-    r"</(p|div|h[1-6]|ul|ol|li|strong|em|b|i|a|code|pre|blockquote|table|thead|tbody|tr|td|th|article|section|header|footer|nav|span)\s*>",
-    re.IGNORECASE,
+# Opening and closing structural tags in document order; each closing tag pairs
+# with at most one earlier opening tag of the same name.
+HTML_STRUCTURAL_TAGS = re.compile(
+    rf"<(/?)({_STRUCTURAL_TAG_NAMES})(?=[\s/>])[^>]*>", re.IGNORECASE
 )
 
 # If converting detected HTML to markdown keeps less than this share of the
-# visible text, the conversion is discarded and the original text is returned.
+# input's visible text, the conversion is discarded, a warning is logged and the
+# original text is returned.
 HTML_MIN_RETAINED_RATIO = 0.5
 
 
@@ -66,8 +68,9 @@ def detect_html(content: str) -> bool:
 
     Text is treated as HTML when it opens with a doctype or <html> tag, or when
     it contains at least HTML_DETECTION_THRESHOLD closed structural elements
-    (an opening tag followed somewhere later by its closing tag). Opening tags
-    alone are not enough: prose about HTML routinely quotes them.
+    (each closing tag pairs with at most one earlier opening tag of the same
+    name). Opening tags alone are not enough: prose about HTML routinely quotes
+    them.
 
     Args:
         content: Text content to analyze
@@ -78,15 +81,14 @@ def detect_html(content: str) -> bool:
     if HTML_DOCUMENT_START.match(content):
         return True
 
-    last_close: dict[str, int] = {}
-    for match in HTML_STRUCTURAL_CLOSING_TAGS.finditer(content):
-        last_close[match.group(1).lower()] = match.start()
-    if not last_close:
-        return False
-
+    open_counts: dict[str, int] = {}
     closed = 0
     for match in HTML_STRUCTURAL_TAGS.finditer(content):
-        if last_close.get(match.group(1).lower(), -1) > match.start():
+        closing, name = match.group(1), match.group(2).lower()
+        if not closing:
+            open_counts[name] = open_counts.get(name, 0) + 1
+        elif open_counts.get(name, 0) > 0:
+            open_counts[name] -= 1
             closed += 1
             if closed >= HTML_DETECTION_THRESHOLD:
                 return True
@@ -103,8 +105,16 @@ TITLE_RE = re.compile(
 HEAD_RE = re.compile(r"<head[^>]*>.*?</head>", re.IGNORECASE | re.DOTALL)
 
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
-HTML_SCRIPT_STYLE_RE = re.compile(r"<(script|style)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
-HTML_ANY_TAG_RE = re.compile(r"<[!/?]?[A-Za-z][^>]*>")
+
+# A tag whose attribute values may contain ">" inside quotes.
+_TAG_BODY = r"""(?:[^>"']|"[^"]*"|'[^']*')*"""
+HTML_SCRIPT_STYLE_RE = re.compile(
+    rf"<(script|style)\b{_TAG_BODY}>.*?</\1\s*>", re.IGNORECASE | re.DOTALL
+)
+HTML_ANY_TAG_RE = re.compile(rf"<[!/?]?[A-Za-z]{_TAG_BODY}>")
+
+# Markdown link/image destinations are generated, not visible, text.
+MARKDOWN_LINK_DESTINATION_RE = re.compile(r"\]\([^)]*\)")
 
 
 def extract_html_title(content: str) -> str:
@@ -121,13 +131,13 @@ def strip_html_head(content: str) -> str:
     return HEAD_RE.sub("", content, count=1)
 
 
-def _text_length(text: str) -> int:
-    """Number of non-whitespace characters."""
-    return len("".join(text.split()))
+def _alnum_length(text: str) -> int:
+    """Count letters and digits so markup and markdown punctuation are ignored."""
+    return sum(ch.isalnum() for ch in text)
 
 
 def _visible_text_length(html_content: str) -> int:
-    """Non-whitespace characters a faithful conversion should keep.
+    """Letters and digits a faithful conversion should keep.
 
     Ignores what markdownify legitimately discards: <head>, comments and closed
     <script>/<style> elements, plus the markup itself.
@@ -136,7 +146,12 @@ def _visible_text_length(html_content: str) -> int:
     text = HTML_COMMENT_RE.sub("", text)
     text = HTML_SCRIPT_STYLE_RE.sub("", text)
     text = HTML_ANY_TAG_RE.sub("", text)
-    return _text_length(html.unescape(text))
+    return _alnum_length(html.unescape(text))
+
+
+def _converted_text_length(markdown: str) -> int:
+    """Letters and digits in converted markdown, without link destinations."""
+    return _alnum_length(MARKDOWN_LINK_DESTINATION_RE.sub("]", markdown))
 
 
 async def extract_text_file(file_path: str, config: ContentCoreConfig) -> ExtractionOutput:
@@ -159,7 +174,11 @@ async def extract_text_file(file_path: str, config: ContentCoreConfig) -> Extrac
 
 
 async def process_text(content: str, config: ContentCoreConfig) -> ExtractionOutput:
-    """Process text content -- detect and convert HTML to markdown if present."""
+    """Process text content -- detect and convert HTML to markdown if present.
+
+    The original text is kept when no HTML is detected (see detect_html) or when
+    the conversion would drop most of the visible text.
+    """
     if not content:
         return ExtractionOutput(
             content=content,
@@ -173,10 +192,10 @@ async def process_text(content: str, config: ContentCoreConfig) -> ExtractionOut
             title = extract_html_title(content)
             converted = md(strip_html_head(content), heading_style="ATX", bullets="-")
             expected = _visible_text_length(content)
-            retained = _text_length(converted)
+            retained = _converted_text_length(converted)
             if expected and retained < expected * HTML_MIN_RETAINED_RATIO:
                 logger.warning(
-                    f"HTML conversion kept only {retained} of {expected} text characters "
+                    f"HTML conversion kept only {retained} of {expected} letters and digits "
                     "(unclosed <script>/<style> or quoted tags?); keeping original content"
                 )
                 return ExtractionOutput(
