@@ -1,5 +1,6 @@
 """Unit tests for content_core.processors.text."""
 
+import time
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -7,6 +8,7 @@ import pytest
 from content_core.common.exceptions import FileOperationError
 from content_core.config import ContentCoreConfig
 from content_core.processors.text import (
+    _converted_text_length,
     detect_html,
     extract_html_title,
     extract_text_file,
@@ -88,6 +90,31 @@ class TestProcessText:
         result = await process_text(text, config)
         assert "Hello visible world." in result.content
         assert "attribute words" not in result.content
+
+    async def test_image_alt_text_does_not_mask_lost_text(self, config):
+        alt = "alt words " * 40
+        text = (
+            f'<p>Intro.</p><p>Look <img src="a.png" alt="{alt}"> here.</p>'
+            "<p>x <script> " + "lost words " * 10 + "</p>"
+        )
+        result = await process_text(text, config)
+        assert result.content == text
+
+    async def test_markdown_link_example_in_pre_block_converts(self, config):
+        url = "https://example.com/" + "a" * 300
+        text = f"<p>Intro.</p><pre>[label]({url})</pre><p>Tail.</p>"
+        result = await process_text(text, config)
+        assert result.content != text
+        assert f"[label]({url})" in result.content
+        assert "<pre>" not in result.content
+
+    async def test_markdown_link_example_in_inline_code_converts(self, config):
+        url = "https://example.com/" + "a" * 300
+        text = f"<p>Use <code>[label]({url})</code> syntax.</p><p>Tail.</p>"
+        result = await process_text(text, config)
+        assert result.content != text
+        assert f"`[label]({url})`" in result.content
+        assert "<code>" not in result.content
 
     async def test_loss_guard_logs_warning(self, config):
         text = "<p>Intro.</p><p>Second.</p><p>x <script> " + "lost words " * 40 + "</p>"
@@ -174,6 +201,31 @@ class TestDetectHtml:
 
     def test_unclosed_paragraphs_with_one_final_closer_not_detected(self):
         assert detect_html("<p>one<p>two</p>") is False
+
+
+class TestLossMeasurement:
+    def test_converted_length_ignores_link_destinations_and_image_alt(self):
+        markdown = "See [the link](https://example.com/abc) and ![alt text](img.png) end"
+        assert _converted_text_length(markdown) == len("Seethelinkandend")
+
+    def test_converted_length_keeps_fenced_code_as_is(self):
+        markdown = "Intro\n\n```\n[a](http://x)\n```\n\nTail [b](http://y)"
+        assert _converted_text_length(markdown) == len("Intro") + len("ahttpx") + len("Tail") + 1
+
+    def test_converted_length_unclosed_fence_runs_to_the_end(self):
+        assert _converted_text_length("~~~\n[a](http://x)\nmore") == len("ahttpxmore")
+
+    def test_converted_length_keeps_inline_code_as_is(self):
+        markdown = "Use `[a](http://x)` and [b](http://y)"
+        assert _converted_text_length(markdown) == len("Use") + len("ahttpx") + len("and") + 1
+
+
+class TestAdversarialInput:
+    @pytest.mark.parametrize("markdown", ["`" * 1_000_000, "](" * 500_000, "![a" * 300_000, "```\n" * 200_000])
+    def test_converted_length_stays_linear(self, markdown):
+        started = time.perf_counter()
+        _converted_text_length(markdown)
+        assert time.perf_counter() - started < 5.0
 
 
 class TestExtractTextFile:

@@ -114,7 +114,9 @@ HTML_SCRIPT_STYLE_RE = re.compile(
 HTML_ANY_TAG_RE = re.compile(rf"<[!/?]?[A-Za-z]{_TAG_BODY}>")
 
 # Markdown link/image destinations are generated, not visible, text.
-MARKDOWN_LINK_DESTINATION_RE = re.compile(r"\]\([^)]*\)")
+_MARKDOWN_LINK_OPEN = "]("
+_MARKDOWN_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_BACKTICK_RUN_RE = re.compile(r"`+")
 
 
 def extract_html_title(content: str) -> str:
@@ -149,9 +151,108 @@ def _visible_text_length(html_content: str) -> int:
     return _alnum_length(html.unescape(text))
 
 
+def _markdown_segments(markdown: str) -> list[tuple[bool, str]]:
+    """Split markdown into (is_code, text) segments: fenced blocks and inline spans.
+
+    Follows CommonMark: an unclosed fence runs to the end of the document and a
+    code span closes at the next backtick run of the same length. Linear time.
+    """
+    segments: list[tuple[bool, str]] = []
+    prose: list[str] = []
+    code: list[str] = []
+    fence = ""
+
+    def flush_prose() -> None:
+        if prose:
+            segments.extend(_inline_code_segments("".join(prose)))
+            prose.clear()
+
+    for line in markdown.splitlines(keepends=True):
+        if not fence:
+            opener = _MARKDOWN_FENCE_RE.match(line.rstrip("\r\n"))
+            if opener and not (opener.group(1)[0] == "`" and "`" in opener.group(2)):
+                flush_prose()
+                fence = opener.group(1)
+                code.append(line)
+            else:
+                prose.append(line)
+            continue
+        code.append(line)
+        stripped = line.strip()
+        if len(stripped) >= len(fence) and stripped == fence[0] * len(stripped):
+            segments.append((True, "".join(code)))
+            code.clear()
+            fence = ""
+    if fence:
+        segments.append((True, "".join(code)))
+    flush_prose()
+    return segments
+
+
+def _inline_code_segments(text: str) -> list[tuple[bool, str]]:
+    runs = [(m.start(), m.end()) for m in _BACKTICK_RUN_RE.finditer(text)]
+    next_same: list[int | None] = [None] * len(runs)
+    latest: dict[int, int] = {}
+    for index in range(len(runs) - 1, -1, -1):
+        length = runs[index][1] - runs[index][0]
+        next_same[index] = latest.get(length)
+        latest[length] = index
+
+    segments: list[tuple[bool, str]] = []
+    cursor = 0
+    index = 0
+    while index < len(runs):
+        closing = next_same[index]
+        if closing is None:
+            index += 1
+            continue
+        segments.append((False, text[cursor : runs[index][0]]))
+        segments.append((True, text[runs[index][0] : runs[closing][1]]))
+        cursor = runs[closing][1]
+        index = closing + 1
+    segments.append((False, text[cursor:]))
+    return segments
+
+
+def _strip_link_destinations(markdown: str) -> str:
+    """Drop ``](destination)`` and the alt text of ``![alt](src)`` images.
+
+    None of it is visible text in the source HTML (href, src, title and alt are
+    attributes). Linear time: every search either advances past the text it
+    consumed or fails once for good.
+    """
+    kept: list[str] = []
+    cursor = 0
+    search_from = 0
+    while True:
+        link = markdown.find(_MARKDOWN_LINK_OPEN, search_from)
+        if link < 0:
+            break
+        closing = markdown.find(")", link + len(_MARKDOWN_LINK_OPEN))
+        if closing < 0:
+            break
+        keep_until = link
+        image = markdown.rfind("![", cursor, link)
+        if image >= 0 and "]" not in markdown[image + 2 : link]:
+            keep_until = image
+        kept.append(markdown[cursor:keep_until])
+        cursor = closing + 1
+        search_from = cursor
+    kept.append(markdown[cursor:])
+    return "".join(kept)
+
+
 def _converted_text_length(markdown: str) -> int:
-    """Letters and digits in converted markdown, without link destinations."""
-    return _alnum_length(MARKDOWN_LINK_DESTINATION_RE.sub("]", markdown))
+    """Letters and digits in converted markdown that are visible text.
+
+    Link destinations and image alt text are excluded, matching what
+    _visible_text_length counts. Code (fenced or inline) is kept as is, since
+    there a ``](...)`` is text the reader sees.
+    """
+    return sum(
+        _alnum_length(text if is_code else _strip_link_destinations(text))
+        for is_code, text in _markdown_segments(markdown)
+    )
 
 
 async def extract_text_file(file_path: str, config: ContentCoreConfig) -> ExtractionOutput:
