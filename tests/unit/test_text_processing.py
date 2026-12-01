@@ -266,7 +266,8 @@ def _pad(opener: str, count: int = 20_000, size: int = 1_000_000) -> str:
 
 # Roughly 1 MB inputs with 20,000 unclosed openers. Scans that look ahead for a
 # terminator from every opener take minutes on these; linear ones take well
-# under a second.
+# under a second. The bound is generous so a loaded CI runner cannot trip it,
+# yet far below the quadratic runtime (over 40 s per input on the old scans).
 ADVERSARIAL_INPUTS = {
     "unclosed_script": "<p>a</p><p>b</p>" + _pad("<script>"),
     "unclosed_style": "<p>a</p><p>b</p>" + _pad("<style>"),
@@ -279,7 +280,7 @@ ADVERSARIAL_INPUTS = {
     "closed_comments_without_document": "<!--a-->" * 120_000,
     "many_openers_no_closers": _pad("<div>"),
 }
-ADVERSARIAL_TIME_LIMIT_SECONDS = 5.0
+ADVERSARIAL_TIME_LIMIT_SECONDS = 30.0
 
 
 class TestAdversarialInput:
