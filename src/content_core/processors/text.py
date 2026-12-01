@@ -143,6 +143,7 @@ _TITLE_END_RE = re.compile(r"</title\s*>", re.IGNORECASE)
 # Markdown link/image destinations are generated, not visible, text.
 _MARKDOWN_LINK_OPEN = "]("
 _MARKDOWN_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_MARKDOWN_FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 _BACKTICK_RUN_RE = re.compile(r"`+")
 
 
@@ -301,8 +302,8 @@ def _markdown_segments(markdown: str) -> list[tuple[bool, str]]:
                 prose.append(line)
             continue
         code.append(line)
-        stripped = line.strip()
-        if len(stripped) >= len(fence) and stripped == fence[0] * len(stripped):
+        closer = _MARKDOWN_FENCE_CLOSE_RE.match(line.rstrip("\r\n"))
+        if closer and closer.group(1)[0] == fence[0] and len(closer.group(1)) >= len(fence):
             segments.append((True, "".join(code)))
             code.clear()
             fence = ""
