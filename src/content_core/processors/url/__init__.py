@@ -163,7 +163,7 @@ async def extract_from_url(url: str, config: ContentCoreConfig) -> ExtractionOut
     Raises:
         InvalidInputError: the URL is malformed.
         NetworkError: the page (or engine API) could not be reached.
-        NotFoundError: the page answered 404/410 (``simple`` engine).
+        NotFoundError: the page answered 404/410 (``simple`` or ``jina`` engine).
         ExternalServiceError: the engine or site returned an error.
         ConfigurationError: the named engine cannot be used (e.g.
             ``crawl4ai`` not installed), or ``url_engine`` is not a known
