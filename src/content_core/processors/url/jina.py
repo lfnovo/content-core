@@ -17,7 +17,7 @@ _TARGET_ERROR_RE = re.compile(
 def _raise_for_target_error(text: str, url: str) -> None:
     """Raise a typed error when Jina's metadata header reports a target HTTP error."""
     marker = _MARKDOWN_MARKER_RE.search(text)
-    header = text[: marker.start()] if marker else text
+    header = text[: marker.start()] if marker else ""
     match = _TARGET_ERROR_RE.search(header)
     if not match:
         return

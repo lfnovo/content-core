@@ -669,6 +669,25 @@ async def test_jina_body_quoting_target_error_warning_succeeds():
 
 
 @pytest.mark.asyncio
+async def test_jina_body_without_marker_quoting_target_error_warning_succeeds():
+    body = (
+        "Title: Jina Warning Discussion\n"
+        "URL Source: https://example.com/issue-125\n"
+        "Jina returned the following header:\n"
+        "Warning: Target URL returned error 403: Forbidden\n"
+    )
+    cfg = ContentCoreConfig(url_engine="jina")
+    with patch(
+        "content_core.processors.url.jina._fetch_url_jina",
+        new_callable=AsyncMock,
+        return_value=body,
+    ):
+        result = await extract_from_url("https://example.com/issue-125", cfg)
+    assert result.title == "Jina Warning Discussion"
+    assert "Warning: Target URL returned error 403: Forbidden" in result.content
+
+
+@pytest.mark.asyncio
 async def test_jina_non_error_warning_in_header_succeeds():
     body = (
         "Title: Slow Page\n"
