@@ -11,6 +11,8 @@ from content_core.config import ContentCoreConfig
 from content_core.processors.document import docling as docling_module
 
 pytest.importorskip("docling")
+if not docling_module.DOCLING_AVAILABLE:
+    pytest.skip("docling is not usable in this environment", allow_module_level=True)
 
 URL = "http://localhost:1234/v1/chat/completions"
 
