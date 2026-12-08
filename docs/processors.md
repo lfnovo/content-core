@@ -25,6 +25,8 @@ The `url_engine` setting controls which processor handles web URLs. When set to 
 3. **Crawl4AI** -- if installed (`pip install content-core[crawl4ai]`)
 4. **BeautifulSoup** -- always available as the final fallback
 
+With `url_engine="auto"`, Content Core skips any engine that raises an error (including the Jina errors below), tries the next engine in the chain, and raises the last error only if every engine fails.
+
 ### BeautifulSoup (`simple`)
 
 - File: `bs4.py`
@@ -38,6 +40,8 @@ The `url_engine` setting controls which processor handles web URLs. When set to 
 - Uses Jina Reader API for clean content extraction
 - Works without an API key, but setting `JINA_API_KEY` avoids rate limits
 - Good for articles and documentation pages
+- When `r.jina.ai` responds with HTTP 200 and its metadata header (the lines before `Markdown Content:`) contains `Warning: Target URL returned error <code>`, raises `NotFoundError` for 404 or 410 and `ExternalServiceError` for any other 4xx or 5xx instead of returning the target error page as content
+- Ignores quoted warnings in the page body
 
 ### Firecrawl (`firecrawl`)
 

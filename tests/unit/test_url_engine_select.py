@@ -517,3 +517,191 @@ async def test_named_crawl4ai_markdown_result_object_uses_raw_markdown(crawl4ai_
     with patch.dict("sys.modules", {"crawl4ai": _fake_crawl4ai(ok)}):
         result = await extract_from_url("https://example.com", cfg)
     assert result.content == "# Raw"
+
+
+# ---------------------------------------------------------------------------
+# 12. jina: target URL errors reported via Warning header in 200 OK body
+# ---------------------------------------------------------------------------
+_JINA_REDDIT_403 = (
+    "URL Source: https://www.reddit.com/r/LocalLLaMA/comments/abc/post/\n"
+    "Warning: Target URL returned error 403: Forbidden\n"
+    "Markdown Content:\n"
+    "You've been blocked by network security.\n"
+)
+
+
+@pytest.mark.asyncio
+async def test_named_jina_target_403_raises_external_service_error():
+    cfg = ContentCoreConfig(url_engine="jina")
+    with patch(
+        "content_core.processors.url.jina._fetch_url_jina",
+        new_callable=AsyncMock,
+        return_value=_JINA_REDDIT_403,
+    ):
+        with pytest.raises(ExternalServiceError) as exc:
+            await extract_from_url(
+                "https://www.reddit.com/r/LocalLLaMA/comments/abc/post/", cfg
+            )
+    assert "403" in str(exc.value)
+    assert "Forbidden" in str(exc.value)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        (404, "Not Found"),
+        (410, "Gone"),
+    ],
+)
+async def test_named_jina_target_404_410_raises_not_found(status, reason):
+    body = (
+        f"Title: {status} {reason}\n"
+        f"URL Source: https://example.com/missing\n"
+        f"Warning: Target URL returned error {status}: {reason}\n"
+        f"Markdown Content:\n"
+        f"Page {reason}\n"
+    )
+    cfg = ContentCoreConfig(url_engine="jina")
+    with patch(
+        "content_core.processors.url.jina._fetch_url_jina",
+        new_callable=AsyncMock,
+        return_value=body,
+    ):
+        with pytest.raises(NotFoundError, match=str(status)):
+            await extract_from_url("https://example.com/missing", cfg)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (
+            "URL Source: https://example.com\n"
+            "Warning: Target URL returned error 503: Service Unavailable\n"
+            "Markdown Content:\n"
+            "Service Unavailable\n",
+            "503: Service Unavailable",
+        ),
+        (
+            "URL Source: https://example.com\r\n"
+            "Warning: Target URL returned error 403\r\n"
+            "Markdown Content:\r\n"
+            "Access Denied\r\n",
+            "HTTP 403",
+        ),
+    ],
+)
+async def test_named_jina_target_5xx_and_reasonless_warning_raise_external_service_error(
+    body, expected
+):
+    cfg = ContentCoreConfig(url_engine="jina")
+    with patch(
+        "content_core.processors.url.jina._fetch_url_jina",
+        new_callable=AsyncMock,
+        return_value=body,
+    ):
+        with pytest.raises(ExternalServiceError, match=expected):
+            await extract_from_url("https://example.com", cfg)
+
+
+@pytest.mark.asyncio
+async def test_auto_falls_through_jina_target_error_to_simple(no_firecrawl_key):
+    cfg = ContentCoreConfig(url_engine="auto")
+    with patch(
+        "content_core.processors.url.jina._fetch_url_jina",
+        new_callable=AsyncMock,
+        return_value=_JINA_REDDIT_403,
+    ), patch(
+        "content_core.processors.url.extract_url_crawl4ai",
+        new_callable=AsyncMock,
+        side_effect=ConfigurationError("Crawl4AI is not installed"),
+    ), patch(
+        "content_core.processors.url.extract_url_bs4",
+        new_callable=AsyncMock,
+        return_value={"title": "Post", "content": "from simple"},
+    ) as bs4:
+        result = await extract_from_url("https://example.com", cfg)
+    bs4.assert_awaited_once_with("https://example.com")
+    assert result.content == "from simple"
+
+
+@pytest.mark.asyncio
+async def test_auto_raises_external_service_error_when_jina_and_fallback_fail(
+    no_firecrawl_key,
+):
+    cfg = ContentCoreConfig(url_engine="auto")
+    with patch(
+        "content_core.processors.url.jina._fetch_url_jina",
+        new_callable=AsyncMock,
+        return_value=_JINA_REDDIT_403,
+    ), patch(
+        "content_core.processors.url.extract_url_crawl4ai",
+        new_callable=AsyncMock,
+        side_effect=ConfigurationError("Crawl4AI is not installed"),
+    ), patch(
+        "content_core.processors.url.bs4._fetch_url_html",
+        new_callable=AsyncMock,
+        side_effect=_http_error(403),
+    ):
+        with pytest.raises(ExternalServiceError, match="403"):
+            await extract_from_url("https://example.com", cfg)
+
+
+@pytest.mark.asyncio
+async def test_jina_body_quoting_target_error_warning_succeeds():
+    body = (
+        "Title: Jina Warning Discussion\n"
+        "URL Source: https://example.com/issue-125\n"
+        "Markdown Content:\n"
+        "Jina returned the following header:\n"
+        "Warning: Target URL returned error 403: Forbidden\n"
+    )
+    cfg = ContentCoreConfig(url_engine="jina")
+    with patch(
+        "content_core.processors.url.jina._fetch_url_jina",
+        new_callable=AsyncMock,
+        return_value=body,
+    ):
+        result = await extract_from_url("https://example.com/issue-125", cfg)
+    assert result.title == "Jina Warning Discussion"
+    assert "Warning: Target URL returned error 403: Forbidden" in result.content
+
+
+@pytest.mark.asyncio
+async def test_jina_body_without_marker_quoting_target_error_warning_succeeds():
+    body = (
+        "Title: Jina Warning Discussion\n"
+        "URL Source: https://example.com/issue-125\n"
+        "Jina returned the following header:\n"
+        "Warning: Target URL returned error 403: Forbidden\n"
+    )
+    cfg = ContentCoreConfig(url_engine="jina")
+    with patch(
+        "content_core.processors.url.jina._fetch_url_jina",
+        new_callable=AsyncMock,
+        return_value=body,
+    ):
+        result = await extract_from_url("https://example.com/issue-125", cfg)
+    assert result.title == "Jina Warning Discussion"
+    assert "Warning: Target URL returned error 403: Forbidden" in result.content
+
+
+@pytest.mark.asyncio
+async def test_jina_non_error_warning_in_header_succeeds():
+    body = (
+        "Title: Slow Page\n"
+        "URL Source: https://example.com/slow\n"
+        "Warning: This page maybe not yet fully loaded, consider explicitly specify a timeout.\n"
+        "Markdown Content:\n"
+        "Actual page content.\n"
+    )
+    cfg = ContentCoreConfig(url_engine="jina")
+    with patch(
+        "content_core.processors.url.jina._fetch_url_jina",
+        new_callable=AsyncMock,
+        return_value=body,
+    ):
+        result = await extract_from_url("https://example.com/slow", cfg)
+    assert result.title == "Slow Page"
+    assert "Actual page content." in result.content

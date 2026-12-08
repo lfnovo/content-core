@@ -260,6 +260,8 @@ The `url_engine` setting controls how web pages are extracted:
 | `jina` | Jina Reader API | Optional `JINA_API_KEY` |
 | `crawl4ai` | Local browser-based extraction | `pip install content-core[crawl4ai]` + Playwright |
 
+With `auto`, Content Core skips any engine that raises an error (for example a Jina `NotFoundError` or `ExternalServiceError` when the target URL returns an error page), tries the next engine in the chain, and raises the last error only if every engine fails.
+
 For self-hosted Firecrawl, set `FIRECRAWL_API_URL` to your instance URL.
 
 The same setting works for Firecrawl-compatible backends such as [fastCRW](https://github.com/us/crw): point `FIRECRAWL_API_URL` at the instance root and keep `url_engine=firecrawl`. `FIRECRAWL_API_KEY` can be any non-empty value when the backend has authentication disabled.

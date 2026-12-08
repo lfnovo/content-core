@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Jina URL extraction now raises `NotFoundError` (404/410) or `ExternalServiceError` (other 4xx/5xx) when `r.jina.ai` returns HTTP 200 with a `Warning: Target URL returned error <code>` metadata line in the response body instead of returning the target's error page as content, allowing `url_engine="auto"` to fall through to the next engine (#125).
 - DOCX extraction keeps tables, as markdown tables in their place in the document, and the text of hyperlinks, written as `[text](url)`. Tables were left out entirely, and a linked phrase disappeared from its paragraph.
 - PPTX extraction keeps the text of grouped shapes, nested groups included, and of slide tables, written as markdown tables. Only shapes with text of their own were read, so both were lost.
 
