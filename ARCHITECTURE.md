@@ -3,6 +3,10 @@
 Principles accumulated from design sessions. Check here before opening an
 architectural question: many already have an answer here.
 
+Each principle below is also a decision record in [`decisions/`](decisions/), which a
+pull request cites by id. When the two disagree, the decision file wins and this
+document is corrected in the same PR.
+
 ## Routing
 
 ### Single source of truth for routing
