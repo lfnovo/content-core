@@ -13,7 +13,8 @@ Content Core v1 carried a cleanup operation and a graph runtime around a simple 
 Content Core exists to extract the content of a source and, optionally, summarize it. Extraction returns what is already in the source; transforming content with a model belongs to the caller, and summarization is the one exception. Which features do this is listed in `features.json`. A capability outside this purpose is a product decision and needs its own decision before code.
 
 ## Alternatives considered
-- Keep cleanup as an operation: it rewrites content with a model, which the caller's own model step does with its own prompt; removed in v2.
+- Keep cleanup as an operation: it rewrites content with a model, which the caller's own model does with its own prompt; removed in v2.
+- Drop summarization too: it stays because it saves tokens. A model that needs the gist of a source asks for the summary instead of reading the whole content. Cleanup had no reason of that kind.
 
 ## Consequences
 - A request to rewrite, translate or clean up content is answered "do it in the caller", unless a new decision widens this one.
