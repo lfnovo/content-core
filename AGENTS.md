@@ -47,6 +47,10 @@ This is the gate. It returns clean pass/fail in ~15s and requires no credentials
 
 If you believe a task genuinely requires lint or type cleanup, do it as a *separate task* with explicit scope, not as a side effect of an unrelated change.
 
+### Decisions
+
+Before changing behaviour, read the decisions that govern the feature you touch (`decisions/`, `features.json`); a change that contradicts one stops and asks. List them in the PR's **Decisions** section (follows, contradicts, new).
+
 ### Scope guidance
 
 - Single processor changes (`processors/url/*.py`, `processors/document/*.py`, `processors/media/*.py`) are the natural unit of work — keep changes confined to one file plus its matching test in `tests/unit/`.
