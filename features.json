@@ -10,11 +10,9 @@
       "D-001",
       "D-003",
       "D-007",
+      "D-008",
       "D-009",
-      "D-010",
-      "D-011",
-      "D-012",
-      "D-015"
+      "D-012"
     ],
     "paths": [
       "src/content_core/__init__.py",
@@ -53,7 +51,8 @@
       "parent": "extract",
       "purpose": "Read a page from a URL with the chosen engine, or the best available one with auto.",
       "governed_by": [
-        "D-006"
+        "D-006",
+        "D-014"
       ],
       "paths": [
         "src/content_core/processors/url/**"
@@ -89,8 +88,7 @@
       "purpose": "Read PDF, EPUB, Office and OpenDocument files, with the simple engine or Docling.",
       "governed_by": [
         "D-004",
-        "D-006",
-        "D-008"
+        "D-006"
       ],
       "paths": [
         "src/content_core/processors/document/**"
@@ -106,7 +104,7 @@
       "purpose": "Turn an audio or video file into a transcript; video is converted to audio first.",
       "governed_by": [
         "D-004",
-        "D-014"
+        "D-011"
       ],
       "paths": [
         "src/content_core/processors/media/**",
@@ -118,7 +116,7 @@
     },
     {
       "id": "extract.text",
-      "name": "Clean up text and HTML",
+      "name": "Read text and HTML",
       "parent": "extract",
       "purpose": "Pass text through, or convert HTML (pasted or a local .html file) to markdown.",
       "governed_by": [],
@@ -144,7 +142,7 @@
       "parent": "content-core",
       "purpose": "Summarize text, optionally guided by a context such as an audience or a format.",
       "governed_by": [
-        "D-014"
+        "D-011"
       ],
       "paths": [
         "src/content_core/content/summary/**",
@@ -162,7 +160,7 @@
       "parent": "content-core",
       "purpose": "Choose engines, AI providers and options once, per environment or per call.",
       "governed_by": [
-        "D-013"
+        "D-010"
       ],
       "paths": [
         "src/content_core/config.py"
@@ -178,7 +176,7 @@
       "parent": "content-core",
       "purpose": "Reach every operation from the Python API, the content-core CLI, the MCP server, LangChain tools and the agent skill.",
       "governed_by": [
-        "D-016"
+        "D-013"
       ],
       "paths": [
         "src/content_core/cli.py",
@@ -203,13 +201,13 @@
       "from": "extract.media",
       "to": "summarize",
       "type": "shares_component",
-      "why": "Both get their models from the same factory in models.py."
+      "why": "Both get their models through Esperanto with the same settings."
     },
     {
       "from": "check-file-support",
       "to": "extract",
       "type": "shares_component",
-      "why": "Both route through _route_for_mime, so the promise matches the behaviour."
+      "why": "Both consult the same source of truth for what is supported, so the promise matches the behaviour."
     }
   ]
 }

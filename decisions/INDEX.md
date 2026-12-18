@@ -4,19 +4,17 @@
 
 | Decision | Status | Refines | Refined by | Superseded by | Governs |
 |---|---|---|---|---|---|
-| [D-001](D-001-two-operations.md): Content Core does two things: extract and summarize | active |  | [D-002](D-002-plain-async-orchestration.md), [D-005](D-005-single-routing-table.md), [D-006](D-006-explicit-engine-is-a-requirement.md), [D-007](D-007-raise-degrade-boundary.md), [D-010](D-010-formats-core-engines-extras.md), [D-014](D-014-ai-models-through-esperanto.md), [D-016](D-016-same-operations-on-every-surface.md) |  | `content-core` |
-| [D-002](D-002-plain-async-orchestration.md): Orchestration is plain async functions | active | [D-001](D-001-two-operations.md) | [D-003](D-003-async-public-api.md) |  | `extract` |
-| [D-003](D-003-async-public-api.md): The public API is async | active | [D-002](D-002-plain-async-orchestration.md) | [D-004](D-004-sync-parsing-in-executor.md) |  | `content-core` |
-| [D-004](D-004-sync-parsing-in-executor.md): Synchronous parsing runs in the executor | active | [D-003](D-003-async-public-api.md) |  |  | `extract.document`, `extract.media` |
-| [D-005](D-005-single-routing-table.md): Routing lives in one function | active | [D-001](D-001-two-operations.md) |  |  | `extract`, `check-file-support` |
-| [D-006](D-006-explicit-engine-is-a-requirement.md): An engine named explicitly is honoured or the call fails | active | [D-001](D-001-two-operations.md) |  |  | `extract.url`, `extract.document` |
-| [D-007](D-007-raise-degrade-boundary.md): Total failure raises; only partial failure degrades | active | [D-001](D-001-two-operations.md) | [D-008](D-008-two-layer-processor.md) |  | `content-core` |
-| [D-008](D-008-two-layer-processor.md): A processor has two layers | active | [D-007](D-007-raise-degrade-boundary.md) |  |  | `extract.document` |
-| [D-009](D-009-no-unenforced-contracts.md): Code declares only contracts something enforces | active |  |  |  | `content-core` |
-| [D-010](D-010-formats-core-engines-extras.md): Formats are core; engines are extras | active | [D-001](D-001-two-operations.md) | [D-011](D-011-missing-dependency-error.md) |  | `content-core` |
-| [D-011](D-011-missing-dependency-error.md): A missing optional dependency says how to install it and how to go on without it | active | [D-010](D-010-formats-core-engines-extras.md) |  |  | `content-core` |
-| [D-012](D-012-configuration-precedence.md): Configuration precedence | active |  | [D-013](D-013-closed-vocabulary-validated-at-entry.md) |  | `content-core` |
-| [D-013](D-013-closed-vocabulary-validated-at-entry.md): Closed-vocabulary settings are validated where they are set | active | [D-012](D-012-configuration-precedence.md) |  |  | `configure` |
-| [D-014](D-014-ai-models-through-esperanto.md): AI models come through Esperanto | active | [D-001](D-001-two-operations.md) |  |  | `extract.media`, `summarize` |
-| [D-015](D-015-silent-library-logging.md): The library does not configure logging | active |  |  |  | `content-core` |
-| [D-016](D-016-same-operations-on-every-surface.md): Every core operation is on every surface | active | [D-001](D-001-two-operations.md) |  |  | `surfaces` |
+| [D-001](D-001-extract-and-summarize.md): Content Core extracts content and may summarize it | active |  | [D-002](D-002-one-source-per-call.md), [D-003](D-003-async-implementation.md), [D-005](D-005-one-source-of-truth-for-support.md), [D-006](D-006-explicit-choice-is-honoured.md), [D-008](D-008-formats-native-and-light.md), [D-011](D-011-models-through-esperanto.md), [D-013](D-013-python-is-the-complete-surface.md) |  | `content-core` |
+| [D-002](D-002-one-source-per-call.md): One call extracts one source, with plain async code | active | [D-001](D-001-extract-and-summarize.md) | [D-007](D-007-raise-or-degrade.md) |  | `extract` |
+| [D-003](D-003-async-implementation.md): The implementation is async, and there is one of it | active | [D-001](D-001-extract-and-summarize.md) | [D-004](D-004-no-blocking-on-event-loop.md) |  | `content-core` |
+| [D-004](D-004-no-blocking-on-event-loop.md): No blocking work runs on the event loop | active | [D-003](D-003-async-implementation.md) |  |  | `extract.document`, `extract.media` |
+| [D-005](D-005-one-source-of-truth-for-support.md): One source of truth for what is supported | active | [D-001](D-001-extract-and-summarize.md) |  |  | `extract`, `check-file-support` |
+| [D-006](D-006-explicit-choice-is-honoured.md): An implementation named explicitly is honoured or the call fails | active | [D-001](D-001-extract-and-summarize.md) |  |  | `extract.url`, `extract.document` |
+| [D-007](D-007-raise-or-degrade.md): Total failure raises; only partial failure degrades | active | [D-002](D-002-one-source-per-call.md) |  |  | `content-core` |
+| [D-008](D-008-formats-native-and-light.md): Formats are supported natively, with the fewest heavy dependencies | active | [D-001](D-001-extract-and-summarize.md) |  |  | `content-core` |
+| [D-009](D-009-configuration-precedence.md): Configuration precedence | active |  | [D-010](D-010-closed-vocabulary.md) |  | `content-core` |
+| [D-010](D-010-closed-vocabulary.md): A vocabulary Content Core defines is validated where it is set | active | [D-009](D-009-configuration-precedence.md) |  |  | `configure` |
+| [D-011](D-011-models-through-esperanto.md): Model calls Content Core makes go through Esperanto | active | [D-001](D-001-extract-and-summarize.md) |  |  | `extract.media`, `summarize` |
+| [D-012](D-012-silent-library.md): The library is silent and leaves the host's logging alone | active |  |  |  | `content-core` |
+| [D-013](D-013-python-is-the-complete-surface.md): The Python API is the complete surface | active | [D-001](D-001-extract-and-summarize.md) |  |  | `surfaces` |
+| [D-014](D-014-url-fetch-guard.md): A fetched URL never reaches link-local or cloud metadata addresses | active |  |  |  | `extract.url` |
