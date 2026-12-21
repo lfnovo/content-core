@@ -38,6 +38,7 @@ The `url_engine` setting controls which processor handles web URLs. When set to 
 - Uses Jina Reader API for clean content extraction
 - Works without an API key, but setting `JINA_API_KEY` avoids rate limits
 - Good for articles and documentation pages
+- Jina answers `200` even when the target site fails, and reports the target's status in its metadata (`Warning: Target URL returned error <code>`). Content Core raises `NotFoundError` for a target 404/410 and `ExternalServiceError` for any other target error, so `auto` moves on to the next engine instead of returning the error page as content
 
 ### Firecrawl (`firecrawl`)
 
