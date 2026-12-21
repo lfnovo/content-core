@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Removed `pandas`, `jinja2` and `langdetect` from the dependencies; Content Core never imported them (#134). `pandas` no longer comes with a plain install. `jinja2` still arrives through `ai-prompter`, and `pandas` through the `docling` extra. Code that imported them through content-core's install must now declare them itself.
+- Raised the `pillow` floor to `>=13.0.0` on Python 3.11+, the first release with fixes for the advisories published in October and November 2026. Python 3.10 keeps `>=12.3.0`, since Pillow 13 needs 3.11. Content Core does not import Pillow; the floor protects `pdfplumber` and `python-pptx`, which do (#134).
+
 ### Fixed
 - DOCX extraction keeps tables, as markdown tables in their place in the document, and the text of hyperlinks, written as `[text](url)`. Tables were left out entirely, and a linked phrase disappeared from its paragraph.
 - PPTX extraction keeps the text of grouped shapes, nested groups included, and of slide tables, written as markdown tables. Only shapes with text of their own were read, so both were lost.
