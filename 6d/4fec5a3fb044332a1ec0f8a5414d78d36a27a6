@@ -1,0 +1,19 @@
+docs/processors.md
+  s_eda961b7a4c447::t_522506d38eb59a 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6d4fec5a3fb044332a1ec0f8a5414d78d36a27a6",
+  "prompts": {},
+  "sessions": {
+    "s_eda961b7a4c447": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "790d83cb-f82d-4c85-b260-ba2f97aa72ff",
+        "model": "unknown"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
