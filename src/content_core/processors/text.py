@@ -108,6 +108,20 @@ async def extract_text_file(file_path: str, config: ContentCoreConfig) -> Extrac
         raise FileOperationError(f"Failed to read text file {file_path}: {e}") from e
 
 
+def _convert_html(content: str) -> tuple[str, str] | None:
+    """Return (markdown, title) when ``content`` is HTML, else ``None``.
+
+    Detection, title extraction and conversion all grow with the size of the
+    content, so ``process_text`` runs this off the event loop (D-004).
+    """
+    if not detect_html(content):
+        return None
+    logger.debug("HTML detected in content, converting to markdown")
+    title = extract_html_title(content)
+    converted = md(strip_html_head(content), heading_style="ATX", bullets="-")
+    return converted, title
+
+
 async def process_text(content: str, config: ContentCoreConfig) -> ExtractionOutput:
     """Process text content -- detect and convert HTML to markdown if present."""
     if not content:
@@ -117,19 +131,20 @@ async def process_text(content: str, config: ContentCoreConfig) -> ExtractionOut
             identified_type="text/plain",
         )
 
-    if detect_html(content):
-        logger.debug("HTML detected in content, converting to markdown")
-        try:
-            title = extract_html_title(content)
-            converted = md(strip_html_head(content), heading_style="ATX", bullets="-")
-            return ExtractionOutput(
-                content=converted,
-                title=title,
-                source_type="text",
-                identified_type="text/plain",
-            )
-        except Exception as e:
-            logger.warning(f"HTML conversion failed, keeping original content: {e}")
+    try:
+        converted = await asyncio.get_event_loop().run_in_executor(None, _convert_html, content)
+    except Exception as e:
+        logger.warning(f"HTML conversion failed, keeping original content: {e}")
+        converted = None
+
+    if converted is not None:
+        markdown, title = converted
+        return ExtractionOutput(
+            content=markdown,
+            title=title,
+            source_type="text",
+            identified_type="text/plain",
+        )
 
     logger.debug("No HTML detected, keeping content as-is")
     return ExtractionOutput(
