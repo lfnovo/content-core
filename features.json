@@ -1,0 +1,212 @@
+{
+  "version": 0,
+  "status": "draft",
+  "note": "First take, drafted by the oss-maintainer decisions skill from ARCHITECTURE.md, REFACTOR.md, AGENTS.md, README.md, docs/ and src/, then reviewed by a maintainer. Names and boundaries are hypotheses to correct.",
+  "root": {
+    "id": "content-core",
+    "name": "Content Core",
+    "purpose": "Turn a URL, a file or text into clean content, and summarize it, from Python, the terminal or an agent.",
+    "governed_by": [
+      "D-001",
+      "D-003",
+      "D-007",
+      "D-008",
+      "D-009",
+      "D-012"
+    ],
+    "paths": [
+      "src/content_core/__init__.py",
+      "src/content_core/extraction.py",
+      "src/content_core/config.py",
+      "src/content_core/common/exceptions.py",
+      "src/content_core/common/state.py"
+    ],
+    "docs": [
+      "README.md",
+      "docs/usage.md"
+    ]
+  },
+  "features": [
+    {
+      "id": "extract",
+      "name": "Extract content from a source",
+      "parent": "content-core",
+      "purpose": "Give a URL, a file path or text and get back its content as text or markdown, with title and metadata.",
+      "governed_by": [
+        "D-002",
+        "D-005"
+      ],
+      "paths": [
+        "src/content_core/extraction.py",
+        "src/content_core/content/identification/**"
+      ],
+      "docs": [
+        "docs/usage.md",
+        "docs/processors.md"
+      ]
+    },
+    {
+      "id": "extract.url",
+      "name": "Extract a web page",
+      "parent": "extract",
+      "purpose": "Read a page from a URL with the chosen engine, or the best available one with auto.",
+      "governed_by": [
+        "D-006",
+        "D-014"
+      ],
+      "paths": [
+        "src/content_core/processors/url/**"
+      ],
+      "docs": [
+        "docs/processors.md"
+      ]
+    },
+    {
+      "id": "extract.url.youtube",
+      "name": "Get a YouTube transcript",
+      "parent": "extract.url",
+      "purpose": "Turn a YouTube link into its transcript, in the preferred languages.",
+      "governed_by": [],
+      "paths": [
+        "src/content_core/processors/url/youtube.py"
+      ]
+    },
+    {
+      "id": "extract.url.reddit",
+      "name": "Read a Reddit post",
+      "parent": "extract.url",
+      "purpose": "Turn a Reddit link into the post and its comments.",
+      "governed_by": [],
+      "paths": [
+        "src/content_core/processors/url/reddit.py"
+      ]
+    },
+    {
+      "id": "extract.document",
+      "name": "Extract a document",
+      "parent": "extract",
+      "purpose": "Read PDF, EPUB, Office and OpenDocument files, with the simple engine or Docling.",
+      "governed_by": [
+        "D-004",
+        "D-006"
+      ],
+      "paths": [
+        "src/content_core/processors/document/**"
+      ],
+      "docs": [
+        "docs/processors.md"
+      ]
+    },
+    {
+      "id": "extract.media",
+      "name": "Transcribe audio and video",
+      "parent": "extract",
+      "purpose": "Turn an audio or video file into a transcript; video is converted to audio first.",
+      "governed_by": [
+        "D-004",
+        "D-011"
+      ],
+      "paths": [
+        "src/content_core/processors/media/**",
+        "src/content_core/models.py"
+      ],
+      "docs": [
+        "docs/usage.md"
+      ]
+    },
+    {
+      "id": "extract.text",
+      "name": "Read text and HTML",
+      "parent": "extract",
+      "purpose": "Pass text through, or convert HTML (pasted or a local .html file) to markdown.",
+      "governed_by": [],
+      "paths": [
+        "src/content_core/processors/text.py"
+      ]
+    },
+    {
+      "id": "check-file-support",
+      "name": "Ask whether a file is supported",
+      "parent": "content-core",
+      "purpose": "Know before extracting whether a file will be read and by which processor.",
+      "governed_by": [
+        "D-005"
+      ],
+      "paths": [
+        "src/content_core/extraction.py"
+      ]
+    },
+    {
+      "id": "summarize",
+      "name": "Summarize content",
+      "parent": "content-core",
+      "purpose": "Summarize text, optionally guided by a context such as an audience or a format.",
+      "governed_by": [
+        "D-011"
+      ],
+      "paths": [
+        "src/content_core/content/summary/**",
+        "src/content_core/templated_message.py",
+        "src/content_core/models.py"
+      ],
+      "docs": [
+        "docs/usage.md"
+      ]
+    },
+    {
+      "id": "configure",
+      "name": "Configure engines, providers and options",
+      "parent": "content-core",
+      "purpose": "Choose engines, AI providers and options once, per environment or per call.",
+      "governed_by": [
+        "D-010"
+      ],
+      "paths": [
+        "src/content_core/config.py"
+      ],
+      "docs": [
+        "docs/usage.md",
+        "docs/cli.md"
+      ]
+    },
+    {
+      "id": "surfaces",
+      "name": "Use it from Python, the terminal or an agent",
+      "parent": "content-core",
+      "purpose": "Reach every operation from the Python API, the content-core CLI, the MCP server, LangChain tools and the agent skill.",
+      "governed_by": [
+        "D-013"
+      ],
+      "paths": [
+        "src/content_core/cli.py",
+        "src/content_core/mcp/**",
+        "src/content_core/tools/**",
+        "skills/content-core/SKILL.md"
+      ],
+      "docs": [
+        "docs/cli.md",
+        "docs/mcp.md"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "extract",
+      "to": "configure",
+      "type": "depends_on",
+      "why": "Engine choice and provider settings decide which processor runs."
+    },
+    {
+      "from": "extract.media",
+      "to": "summarize",
+      "type": "shares_component",
+      "why": "Both get their models through Esperanto, each with its own provider and model settings."
+    },
+    {
+      "from": "check-file-support",
+      "to": "extract",
+      "type": "shares_component",
+      "why": "Both consult the same source of truth for what is supported, so the promise matches the behaviour."
+    }
+  ]
+}
