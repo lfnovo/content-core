@@ -163,6 +163,8 @@ Located in `src/content_core/processors/media/`.
 - File: `processors/text.py`
 - Handles direct text input
 - Automatically detects HTML content and converts it to markdown using markdownify
+- Content counts as HTML when it starts with `<!doctype html>` or `<html>`, or has at least two closed structural elements (`<p>…</p>`, `<div>…</div>`); text that only mentions tags stays plain text
+- If the conversion drops more than half of the visible text, the original content is kept and a warning is logged
 - Plain text passes through unchanged
 
 ## File Type Detection

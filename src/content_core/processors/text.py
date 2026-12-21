@@ -10,15 +10,35 @@ from content_core.logging import logger
 from content_core.common.state import ExtractionOutput
 
 
-# Minimum number of structural HTML tags required to trigger conversion
-# A threshold of 2 avoids false positives from stray tags like a single <br>
+# Minimum number of closed structural elements (an opening tag followed later by
+# its closing tag) required to treat text as an HTML fragment. Opening tags alone
+# are not enough: prose about HTML quotes them ("the title sits in <div>").
 HTML_DETECTION_THRESHOLD = 2
 
-# HTML tags that indicate meaningful structure
+_STRUCTURAL_TAG_NAMES = (
+    "p|div|h[1-6]|ul|ol|li|strong|em|b|i|a|code|pre|blockquote|table|thead|tbody|tr|td|th"
+    "|article|section|header|footer|nav|span"
+)
+
+# Opening and closing structural tags, with the tag name in group 2 and the
+# slash (if any) in group 1.
 HTML_STRUCTURAL_TAGS = re.compile(
-    r"<(p|div|h[1-6]|ul|ol|li|strong|em|b|i|a|code|pre|blockquote|table|thead|tbody|tr|td|th|article|section|header|footer|nav|span|br)[^>]*>",
+    rf"<(/?)({_STRUCTURAL_TAG_NAMES})\b[^>]*>",
     re.IGNORECASE,
 )
+
+# If the converted markdown keeps less than this share of the input's visible
+# text, the conversion is discarded and the original content is kept, so no
+# text is ever lost silently (e.g. an unclosed <script> swallowing the rest).
+MIN_CONVERSION_RETENTION = 0.5
+
+# Elements whose content is not visible text and that markdownify drops.
+_INVISIBLE_ELEMENTS_RE = re.compile(
+    r"<(script|style|head|template|noscript)\b[^>]*>.*?</\1\s*>|<!--.*?-->",
+    re.IGNORECASE | re.DOTALL,
+)
+_ANY_TAG_RE = re.compile(r"</?[A-Za-z!][^>]*>")
+_WORD_CHAR_RE = re.compile(r"\w")
 
 
 # A document that opens with a doctype or <html> tag is HTML regardless of how
@@ -51,18 +71,50 @@ def _decode_text_file(raw: bytes) -> str:
 
 def detect_html(content: str) -> bool:
     """
-    Detect if content contains meaningful HTML structure.
+    Detect if content is an HTML document or fragment.
+
+    Content that starts with a doctype or ``<html>`` tag is HTML. Otherwise it
+    needs at least HTML_DETECTION_THRESHOLD closed structural elements: an
+    opening tag followed later by the matching closing tag. Text that only
+    mentions tags (``<div class="title">``, ``<span>``) stays plain text.
 
     Args:
         content: Text content to analyze
 
     Returns:
-        True if at least HTML_DETECTION_THRESHOLD structural tags are found
+        True if the content should be converted from HTML to markdown
     """
     if HTML_DOCUMENT_START.match(content):
         return True
-    matches = HTML_STRUCTURAL_TAGS.findall(content)
-    return len(matches) >= HTML_DETECTION_THRESHOLD
+    open_tags: dict[str, int] = {}
+    closed = 0
+    for match in HTML_STRUCTURAL_TAGS.finditer(content):
+        is_closing, name = match.group(1), match.group(2).lower()
+        if not is_closing:
+            open_tags[name] = open_tags.get(name, 0) + 1
+        elif open_tags.get(name):
+            open_tags[name] -= 1
+            closed += 1
+            if closed >= HTML_DETECTION_THRESHOLD:
+                return True
+    return False
+
+
+def _visible_text_size(html_content: str) -> int:
+    """Rough count of the word characters a reader would see in ``html_content``."""
+    text = _INVISIBLE_ELEMENTS_RE.sub(" ", html_content)
+    text = html.unescape(_ANY_TAG_RE.sub(" ", text))
+    return len(_WORD_CHAR_RE.findall(text))
+
+
+def conversion_lost_content(original: str, converted: str) -> bool:
+    """True when ``converted`` keeps less than MIN_CONVERSION_RETENTION of the
+    visible text in ``original``."""
+    expected = _visible_text_size(original)
+    if expected == 0:
+        return False
+    kept = len(_WORD_CHAR_RE.findall(converted))
+    return kept < expected * MIN_CONVERSION_RETENTION
 
 
 TITLE_RE = re.compile(
@@ -119,6 +171,11 @@ def _convert_html(content: str) -> tuple[str, str] | None:
     logger.debug("HTML detected in content, converting to markdown")
     title = extract_html_title(content)
     converted = md(strip_html_head(content), heading_style="ATX", bullets="-")
+    if conversion_lost_content(content, converted):
+        logger.warning(
+            "HTML conversion dropped most of the text, keeping the original content"
+        )
+        return None
     return converted, title
 
 

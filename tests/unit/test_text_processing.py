@@ -7,6 +7,7 @@ import pytest
 from content_core.common.exceptions import FileOperationError
 from content_core.config import ContentCoreConfig
 from content_core.processors.text import (
+    conversion_lost_content,
     detect_html,
     extract_html_title,
     extract_text_file,
@@ -73,6 +74,55 @@ class TestProcessText:
         assert result.content == html
 
 
+    async def test_prose_quoting_tags_returned_in_full(self, config):
+        # CCORE-105: prose that mentions tags, including an unclosed <script>,
+        # used to be converted and truncated at the <script>.
+        text = (
+            'The page is wrapped in <html> and the title sits in <div class="title"> '
+            "with a <span> inside.\n\n"
+            "We filter out all DOM element nodes with <script> and <style>, "
+            "as well as delete all attributes.\n\n"
+            "Paragraph three, after the tag. Lorem ipsum dolor sit amet."
+        )
+        result = await process_text(text, config)
+        assert result.content == text
+
+    async def test_conversion_that_loses_text_keeps_original(self, config):
+        # Real HTML with an unclosed <script>: markdownify drops everything
+        # after it, so the original is kept instead.
+        html = (
+            "<h1>Title</h1><p>Intro</p><script>\n"
+            + "<p>" + "Lots of text that comes after the script tag. " * 20 + "</p>"
+        )
+        result = await process_text(html, config)
+        assert result.content == html
+
+    async def test_conversion_loss_guard_uses_converted_output(self, config):
+        html = "<h1>Title</h1><p>" + "body words " * 50 + "</p>"
+        with patch("content_core.processors.text.md", return_value="# Title"):
+            result = await process_text(html, config)
+        assert result.content == html
+
+
+class TestConversionLostContent:
+    def test_full_conversion_not_lost(self):
+        assert conversion_lost_content("<p>Hello world</p>", "Hello world") is False
+
+    def test_truncated_conversion_lost(self):
+        original = "<p>" + "word " * 100 + "</p>"
+        assert conversion_lost_content(original, "word word") is True
+
+    def test_script_and_style_content_not_counted(self):
+        original = (
+            "<style>" + "body{color:red}" * 50 + "</style>"
+            "<script>" + "var x = 1;" * 50 + "</script><p>Visible text</p>"
+        )
+        assert conversion_lost_content(original, "Visible text") is False
+
+    def test_empty_original_not_lost(self):
+        assert conversion_lost_content("<br><hr>", "") is False
+
+
 class TestDetectHtml:
     def test_headings_and_paragraphs_detected(self):
         html = "<h1>Title</h1><p>Paragraph text</p>"
@@ -97,6 +147,20 @@ class TestDetectHtml:
 
     def test_leading_comment_before_doctype_detected(self):
         assert detect_html("<!-- generated -->\n<!doctype html><html></html>") is True
+
+    def test_opening_tags_without_closing_not_detected(self):
+        text = 'the title sits in <div class="title"> with a <span> and a <p> inside'
+        assert detect_html(text) is False
+
+    def test_single_closed_element_not_detected(self):
+        assert detect_html("write <b>bold</b> text with <i> tags") is False
+
+    def test_fragment_with_attributes_detected(self):
+        html = '<p class="intro">Hi <a href="https://example.com">link</a></p>'
+        assert detect_html(html) is True
+
+    def test_closing_before_opening_not_counted(self):
+        assert detect_html("</p> comes before <p>, and </div> before <div>") is False
 
     def test_html_mentioned_mid_text_not_detected(self):
         assert detect_html("the <html> tag is where a document starts") is False
