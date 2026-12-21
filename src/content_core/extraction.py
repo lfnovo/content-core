@@ -153,7 +153,7 @@ def _route_for_mime(mime: str, cfg: ContentCoreConfig) -> str | None:
         ConfigurationError: if ``document_engine="docling"`` was named
             explicitly but docling is not installed. An explicit engine is a
             requirement, not a preference: it is honored or it raises, never
-            silently substituted (decisions/D-006).
+            silently substituted (decisions/D-006-explicit-choice-is-honoured.md).
     """
     engine = cfg.document_engine
     docling_usable = DOCLING_AVAILABLE and extract_docling is not None

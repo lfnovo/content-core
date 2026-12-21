@@ -1,6 +1,6 @@
 """The public exception taxonomy for ``extract_content``.
 
-Per the raise/degrade boundary in ``decisions/D-007``, total failure raises
+Per the raise/degrade boundary in ``decisions/D-007-raise-or-degrade.md``, total failure raises
 one of these; degradation only exists within a single source. Every one
 derives from ``ContentCoreError``, the single handler for typed failures.
 """
