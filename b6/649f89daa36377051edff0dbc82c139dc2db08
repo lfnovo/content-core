@@ -1,0 +1,23 @@
+tests/unit/test_url_engine_select.py
+  s_eda961b7a4c447::t_57629e69716754 520-645
+src/content_core/processors/url/jina.py
+  s_eda961b7a4c447::t_12af8eeb92e320 2,6,10-33,48-97,105-108,120-133
+CHANGELOG.md
+  s_eda961b7a4c447::t_c0d74b2b6d38d9 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b6649f89daa36377051edff0dbc82c139dc2db08",
+  "prompts": {},
+  "sessions": {
+    "s_eda961b7a4c447": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "790d83cb-f82d-4c85-b260-ba2f97aa72ff",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
