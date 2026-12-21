@@ -643,3 +643,30 @@ async def test_jina_plain_text_without_metadata_is_content():
         result = await extract_from_url("https://example.com/page", cfg)
     assert result.title == ""
     assert result.content == text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "body_after_title",
+    [
+        "Warning: Target URL returned error 403: Forbidden\nmeans the target blocked you.",
+        "URL Source: is how Jina labels the origin.",
+    ],
+)
+async def test_jina_markerless_title_keeps_metadata_like_body(body_after_title):
+    """Without a content marker, only the leading Title line is metadata."""
+    cfg = ContentCoreConfig(url_engine="jina")
+    with _patch_jina_fetch(f"Title: Guide\n{body_after_title}"):
+        result = await extract_from_url("https://example.com/page", cfg)
+    assert result.title == "Guide"
+    assert result.content == body_after_title
+
+
+@pytest.mark.asyncio
+async def test_jina_metadata_without_title_strips_content():
+    cfg = ContentCoreConfig(url_engine="jina")
+    body = "URL Source: https://example.com/page\n\nMarkdown Content:\n\n  Page text.  \n\n"
+    with _patch_jina_fetch(body):
+        result = await extract_from_url("https://example.com/page", cfg)
+    assert result.title == ""
+    assert result.content == "Page text."

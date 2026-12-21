@@ -19,8 +19,8 @@ from content_core.logging import logger
 #     Markdown Content:
 #     ...
 #
-# Only lines in that leading block are metadata; anything after the marker
-# (or after the first non-metadata line) is the page's own text.
+# Only lines in a leading block that ends at the marker are metadata; the
+# rest is the page's own text.
 _METADATA_LINE = re.compile(
     r"^(Title|URL Source|Published Time|Number of Pages|Warning):[ \t]*(.*)$"
 )
@@ -48,37 +48,35 @@ async def _fetch_url_jina(url: str, headers: dict) -> str:
 def _parse_jina_response(text: str) -> tuple[dict, list[str], str]:
     """Split a Jina response into (metadata, warnings, content).
 
-    A response without the leading metadata block comes back as content
-    unchanged.
+    The leading block is metadata only when it ends at a content marker; that
+    is the only way to tell Jina's header lines from page text that happens
+    to look like them. Without a marker, the older shape applies: a first
+    ``Title:`` line is the title and everything after it is content.
     """
     metadata: dict = {}
     warnings: list[str] = []
     lines = text.split("\n")
-    content_start = 0
     for i, line in enumerate(lines):
         stripped = line.strip()
         if not stripped:
             continue
         if _CONTENT_MARKER.match(stripped):
-            content_start = i + 1
-            break
+            content = "\n".join(lines[i + 1 :]).strip()
+            return metadata, warnings, content
         match = _METADATA_LINE.match(stripped)
         if not match:
-            # First line of the page itself; with no metadata seen yet this
-            # is index 0 and the whole text is content.
-            content_start = i if metadata or warnings else 0
             break
         key, value = match.group(1), match.group(2).strip()
         if key == "Warning":
             warnings.append(value)
         else:
             metadata[key] = value
-    else:
-        # Only metadata lines (or nothing): there is no page text.
-        content_start = len(lines) if (metadata or warnings) else 0
 
-    content = "\n".join(lines[content_start:]).strip()
-    return metadata, warnings, content
+    # No content marker: nothing here is trusted as metadata but a leading title.
+    if text.startswith("Title:"):
+        first, _, rest = text.partition("\n")
+        return {"Title": first[len("Title:") :].strip()}, [], rest.strip()
+    return {}, [], text.strip()
 
 
 def _raise_for_target_error(url: str, warnings: list[str]) -> None:
