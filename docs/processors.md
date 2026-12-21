@@ -174,6 +174,7 @@ Located in `src/content_core/processors/media/`.
   - Binary signature matching for PDF, images, audio, video, and archives
   - ZIP structure inspection for Office formats (DOCX, XLSX, PPTX) and EPUB
   - OpenDocument (ODT, ODS, ODP) identified by the ZIP's `mimetype` member
+  - A ZIP with `META-INF/container.xml` is EPUB unless its `mimetype` member names another type (HWPX has both)
   - Content analysis for text-based formats (HTML, XML, JSON, YAML, CSV, Markdown)
 - Reads only the first 512 bytes for binary signatures and 1024 bytes for text content analysis
 - Works regardless of file extension
