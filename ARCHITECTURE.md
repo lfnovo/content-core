@@ -37,7 +37,7 @@ via `run_in_executor(None, ...)`; `functools.partial` or `asyncio.to_thread` are
 equivalent.
 
 **Why:** This is the current way of meeting
-[D-004](decisions/D-004-no-blocking-on-event-loop.md): no blocking work runs on
+[D-004](decisions/D-004-no-blocking-on-event-loop.md): blocking work that grows with the source never runs on
 the event loop.
 
 **Scope:** Any processor that calls a synchronous library, a subprocess or a
