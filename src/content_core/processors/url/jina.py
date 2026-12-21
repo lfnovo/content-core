@@ -1,9 +1,35 @@
 import os
+import re
 
 import aiohttp
 
+from content_core.common.exceptions import ExternalServiceError, NotFoundError
 from content_core.common.retry import retry_url_api
 from content_core.logging import logger
+
+# r.jina.ai answers with a block of "Key: value" metadata lines, then a
+# content marker, then the page itself:
+#
+#     Title: ...
+#
+#     URL Source: https://...
+#
+#     Warning: Target URL returned error 403: Forbidden
+#
+#     Markdown Content:
+#     ...
+#
+# Only lines in that leading block are metadata; anything after the marker
+# (or after the first non-metadata line) is the page's own text.
+_METADATA_LINE = re.compile(
+    r"^(Title|URL Source|Published Time|Number of Pages|Warning):[ \t]*(.*)$"
+)
+_CONTENT_MARKER = re.compile(r"^(Markdown|Text|HTML) Content:[ \t]*$")
+# Jina answers 200 even when the target failed, and reports the target's
+# status in a warning instead.
+_TARGET_ERROR = re.compile(
+    r"^Target URL returned error (\d{3})(?::[ \t]*(.*))?$", re.IGNORECASE
+)
 
 
 @retry_url_api()
@@ -19,6 +45,56 @@ async def _fetch_url_jina(url: str, headers: dict) -> str:
             return await response.text()
 
 
+def _parse_jina_response(text: str) -> tuple[dict, list[str], str]:
+    """Split a Jina response into (metadata, warnings, content).
+
+    A response without the leading metadata block comes back as content
+    unchanged.
+    """
+    metadata: dict = {}
+    warnings: list[str] = []
+    lines = text.split("\n")
+    content_start = 0
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if _CONTENT_MARKER.match(stripped):
+            content_start = i + 1
+            break
+        match = _METADATA_LINE.match(stripped)
+        if not match:
+            # First line of the page itself; with no metadata seen yet this
+            # is index 0 and the whole text is content.
+            content_start = i if metadata or warnings else 0
+            break
+        key, value = match.group(1), match.group(2).strip()
+        if key == "Warning":
+            warnings.append(value)
+        else:
+            metadata[key] = value
+    else:
+        # Only metadata lines (or nothing): there is no page text.
+        content_start = len(lines) if (metadata or warnings) else 0
+
+    content = "\n".join(lines[content_start:]).strip()
+    return metadata, warnings, content
+
+
+def _raise_for_target_error(url: str, warnings: list[str]) -> None:
+    """Raise a typed error when Jina reports that the target itself failed."""
+    for warning in warnings:
+        match = _TARGET_ERROR.match(warning)
+        if not match:
+            continue
+        status = int(match.group(1))
+        reason = (match.group(2) or "").strip()
+        detail = f"HTTP {status} {reason}".strip()
+        if status in (404, 410):
+            raise NotFoundError(f"{url} returned {detail} (via jina)")
+        raise ExternalServiceError(f"jina failed for {url}: target returned {detail}")
+
+
 async def extract_url_jina(url: str) -> dict:
     """
     Get the content of a URL using Jina. Uses Bearer token if JINA_API_KEY is set.
@@ -26,6 +102,10 @@ async def extract_url_jina(url: str) -> dict:
 
     Args:
         url (str): The URL to extract content from.
+
+    Raises:
+        NotFoundError: Jina reported that the target answered 404/410.
+        ExternalServiceError: Jina reported any other error from the target.
     """
     headers = {}
     api_key = os.environ.get("JINA_API_KEY")
@@ -34,19 +114,20 @@ async def extract_url_jina(url: str) -> dict:
 
     try:
         text = await _fetch_url_jina(url, headers)
-        if text.startswith("Title:") and "\n" in text:
-            title_end = text.index("\n")
-            title = text[6:title_end].strip()
-            content = text[title_end + 1 :].strip()
-            logger.debug(
-                f"Processed url: {url}, found title: {title}, content: {content[:100]}..."
-            )
-            return {"title": title, "content": content}
-        else:
-            logger.debug(
-                f"Processed url: {url}, does not have Title prefix, returning full content: {text[:100]}..."
-            )
-            return {"content": text}
     except Exception as e:
         logger.error(f"Jina extraction failed for {url} after retries: {e}")
         raise
+
+    metadata, warnings, content = _parse_jina_response(text)
+    _raise_for_target_error(url, warnings)
+    for warning in warnings:
+        logger.debug(f"Jina warning for {url}: {warning}")
+
+    title = metadata.get("Title")
+    if title:
+        logger.debug(
+            f"Processed url: {url}, found title: {title}, content: {content[:100]}..."
+        )
+        return {"title": title, "content": content}
+    logger.debug(f"Processed url: {url}, no title, content: {content[:100]}...")
+    return {"content": content}
