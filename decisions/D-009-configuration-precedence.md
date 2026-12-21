@@ -17,4 +17,4 @@ Constructor arguments win over `CCORE_*` environment variables, which win over `
 
 ## Consequences
 - Tests pass a configuration object instead of patching globals.
-- A setting that reads the environment before the configuration breaks this rule.
+- A setting read straight from the environment by the code that uses it, instead of through the configuration, breaks this rule: a constructor argument could no longer override it.

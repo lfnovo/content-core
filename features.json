@@ -147,8 +147,7 @@
       "paths": [
         "src/content_core/content/summary/**",
         "src/content_core/templated_message.py",
-        "src/content_core/models.py",
-        "prompts/**"
+        "src/content_core/models.py"
       ],
       "docs": [
         "docs/usage.md"
@@ -192,8 +191,8 @@
   ],
   "edges": [
     {
-      "from": "configure",
-      "to": "extract",
+      "from": "extract",
+      "to": "configure",
       "type": "depends_on",
       "why": "Engine choice and provider settings decide which processor runs."
     },
@@ -201,7 +200,7 @@
       "from": "extract.media",
       "to": "summarize",
       "type": "shares_component",
-      "why": "Both get their models through Esperanto with the same settings."
+      "why": "Both get their models through Esperanto, each with its own provider and model settings."
     },
     {
       "from": "check-file-support",

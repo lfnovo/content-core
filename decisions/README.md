@@ -16,7 +16,7 @@ These files hold Content Core's product principles, each written as a rule that 
 
 Something deliberately not built is an `active` decision whose rule is "we do not do X".
 
-A decision states the invariant, not the mechanism: no function names, file names or signatures. If a refactor that changes no choice would contradict the text, the text describes mechanism.
+A decision states the invariant, not the mechanism: its rule names no function, file or signature. Links to evidence (an issue, a design note) are fine. If a refactor that changes no choice would contradict the text, the text describes mechanism.
 
 ## Feature or decision?
 

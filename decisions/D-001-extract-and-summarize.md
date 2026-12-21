@@ -10,7 +10,7 @@ status: active
 Content Core v1 carried a cleanup operation and a graph runtime around a simple job: work out what a source is, read it, and return its content. The v2 rewrite cut the scope back to that job ([REFACTOR.md](../REFACTOR.md)). Requests to add one more transformation keep arriving, so the limit has to be written down.
 
 ## Decision
-Content Core exists to extract the content of a source and, optionally, summarize it. Extraction returns what is already in the source; transforming content with a model belongs to the caller, and summarization is the one exception. Which features do this is listed in `features.json`. A capability outside this purpose is a product decision and needs its own decision before code.
+Content Core exists to extract the content of a source and, optionally, summarize it. Extraction returns what is already in the source. A model may be used to read the source (speech, pictures); rewriting what was read belongs to the caller, and summarization is the one exception. Which features do this is listed in `features.json`. A capability outside this purpose is a product decision and needs its own decision before code.
 
 ## Alternatives considered
 - Keep cleanup as an operation: it rewrites content with a model, which the caller's own model does with its own prompt; removed in v2.

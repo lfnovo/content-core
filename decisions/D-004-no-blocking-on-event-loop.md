@@ -1,17 +1,17 @@
 ---
 id: D-004
-title: "No blocking work runs on the event loop"
+title: "Blocking work that grows with the source never runs on the event loop"
 status: active
 refines: ["D-003"]
 ---
 
-# D-004: No blocking work runs on the event loop
+# D-004: Blocking work that grows with the source never runs on the event loop
 
 ## Context
 Most parsing libraries (pdfplumber, python-docx, openpyxl) are synchronous, and so are subprocesses and plain file reads. Run on the event loop, one large file blocks every concurrent caller.
 
 ## Decision
-No blocking work runs on the event loop: synchronous parsing, subprocesses and file reads run in a worker thread. How the code does this today is a convention in [ARCHITECTURE.md](../ARCHITECTURE.md).
+Blocking work whose cost grows with the source (synchronous parsing, conversion, subprocesses, reading the whole file) never runs on the event loop. Small reads of a fixed size, such as the header read to detect a file's type, may. How the code keeps work off the loop is a convention in [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Alternatives considered
 - Native async libraries only: most parsing libraries have none.
