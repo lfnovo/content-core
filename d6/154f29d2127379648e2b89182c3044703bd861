@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_9a2f8b0f55e596::t_0be1872680679d 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d6154f29d2127379648e2b89182c3044703bd861",
+  "prompts": {},
+  "sessions": {
+    "s_9a2f8b0f55e596": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "52b8dc12-66f6-4301-ba32-0e46912a872e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
