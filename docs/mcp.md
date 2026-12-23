@@ -188,6 +188,35 @@ See the [usage guide](usage.md) for the full list of `CCORE_` environment variab
 - Firecrawl: [firecrawl.dev](https://www.firecrawl.dev/) or [self-host](https://github.com/mendableai/firecrawl/blob/main/SELF_HOST.md)
 - Jina: [jina.ai](https://jina.ai/)
 
+## Stopping the Server
+
+MCP clients such as Claude Desktop and the official MCP SDKs start and stop the server for you. If your own code starts `content-core mcp` as a subprocess, stop it in this order, which follows the [shutdown sequence in the MCP specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle#shutdown):
+
+1. Close the server's stdin. The server exits on its own when its input ends.
+2. Wait for the process to exit, with a timeout.
+3. Only if the timeout expires, terminate the whole process tree, not just the process you started.
+
+```python
+import subprocess
+
+server = subprocess.Popen(
+    ["content-core", "mcp"],
+    stdin=subprocess.PIPE,
+    stdout=subprocess.PIPE,
+    cwd="/path/to/a/stable/directory",
+)
+
+# ... exchange MCP messages ...
+
+server.stdin.close()
+try:
+    server.wait(timeout=10)
+except subprocess.TimeoutExpired:
+    ...  # terminate the process tree, e.g. `taskkill /PID <pid> /T /F` on Windows
+```
+
+Run the server from a stable working directory, not from a temporary one that you delete afterwards, and pass absolute paths in `file_path`. This matters most on Windows, where a directory cannot be deleted while a running process uses it as its working directory. The installed `content-core.exe` is a launcher that runs Python in a child process, so terminating only the launcher may leave that directory in use for a while.
+
 ## Troubleshooting
 
 **"Unexpected token" errors in Claude Desktop:**
@@ -201,6 +230,9 @@ content-core mcp
 # Or with uvx
 uvx content-core mcp
 ```
+
+**`PermissionError` when deleting a temporary directory on Windows:**
+- The server may still be running with that directory as its working directory. See [Stopping the Server](#stopping-the-server).
 
 **Audio/video extraction failing:**
 - Verify `OPENAI_API_KEY` is set and has sufficient credits.
