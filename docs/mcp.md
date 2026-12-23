@@ -197,13 +197,17 @@ MCP clients such as Claude Desktop and the official MCP SDKs start and stop the 
 3. Only if the timeout expires, terminate the whole process tree, not just the process you started.
 
 ```python
+import os
+import signal
 import subprocess
+import sys
 
 server = subprocess.Popen(
     ["content-core", "mcp"],
     stdin=subprocess.PIPE,
     stdout=subprocess.PIPE,
     cwd="/path/to/a/stable/directory",
+    start_new_session=True,  # own process group on Linux/macOS, ignored on Windows
 )
 
 # ... exchange MCP messages ...
@@ -212,7 +216,11 @@ server.stdin.close()
 try:
     server.wait(timeout=10)
 except subprocess.TimeoutExpired:
-    ...  # terminate the process tree, e.g. `taskkill /PID <pid> /T /F` on Windows
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"])
+    else:
+        os.killpg(server.pid, signal.SIGKILL)
+    server.wait()
 ```
 
 Run the server from a stable working directory, not from a temporary one that you delete afterwards, and pass absolute paths in `file_path`. This matters most on Windows, where a directory cannot be deleted while a running process uses it as its working directory. The installed `content-core.exe` is a launcher that runs Python in a child process, so terminating only the launcher may leave that directory in use for a while.
