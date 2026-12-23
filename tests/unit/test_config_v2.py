@@ -288,10 +288,14 @@ class TestAssignment:
             assert f"'{valid}'" in str(exc.value)
         assert getattr(cfg, field) == before
 
-    def test_out_of_range_number_raises(self):
+    @pytest.mark.parametrize("value", [11, "many"])
+    def test_invalid_number_raises_and_keeps_the_value(self, value):
+        """Out of range, or not convertible to a number."""
         cfg = ContentCoreConfig()
+        before = cfg.audio_concurrency
         with pytest.raises(ValidationError):
-            cfg.audio_concurrency = 11
+            cfg.audio_concurrency = value
+        assert cfg.audio_concurrency == before
 
     def test_valid_assignment_beats_env_and_keeps_other_fields(self, monkeypatch):
         """Validating an assignment must not reload the environment."""
