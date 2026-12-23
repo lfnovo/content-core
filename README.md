@@ -173,7 +173,7 @@ Add to your `claude_desktop_config.json`:
 }
 ```
 
-The MCP server exposes two tools: `extract_content` and `summarize_content`. Both return plain text.
+The MCP server exposes two tools: `extract_content` and `summarize_content`. Both return plain text; a failed call returns the error message with `isError: true`.
 
 For detailed setup, see the [MCP documentation](docs/mcp.md).
 

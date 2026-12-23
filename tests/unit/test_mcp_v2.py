@@ -2,8 +2,11 @@
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from fastmcp import Client
+from fastmcp.exceptions import ToolError
 
 from content_core.mcp.server import extract_content as _extract_tool
+from content_core.mcp.server import mcp
 from content_core.mcp.server import summarize_content as _summarize_tool
 
 # In fastmcp 3.x, @mcp.tool returns the function directly
@@ -36,16 +39,16 @@ class TestExtractContent:
             assert result == "file content"
 
     @pytest.mark.asyncio
-    async def test_no_params_returns_error(self):
-        result = await extract_content_fn()
-        assert "Error" in result
+    async def test_no_params_raises(self):
+        with pytest.raises(ToolError, match="Provide either"):
+            await extract_content_fn()
 
     @pytest.mark.asyncio
-    async def test_both_params_returns_error(self):
-        result = await extract_content_fn(
-            url="https://example.com", file_path="/tmp/test.pdf"
-        )
-        assert "Error" in result
+    async def test_both_params_raises(self):
+        with pytest.raises(ToolError, match="Provide only one"):
+            await extract_content_fn(
+                url="https://example.com", file_path="/tmp/test.pdf"
+            )
 
     @pytest.mark.asyncio
     async def test_engine_param_forwarded(self):
@@ -61,25 +64,24 @@ class TestExtractContent:
             mock_config.assert_called_once_with(url_engine="firecrawl")
 
     @pytest.mark.asyncio
-    async def test_invalid_url_engine_returns_error(self):
-        result = await extract_content_fn(url="https://example.com", engine="jinaa")
-        assert "Error" in result
+    async def test_invalid_url_engine_raises(self):
+        with pytest.raises(ToolError) as exc_info:
+            await extract_content_fn(url="https://example.com", engine="jinaa")
         for valid in ("auto", "simple", "firecrawl", "jina", "crawl4ai"):
-            assert valid in result
+            assert valid in str(exc_info.value)
 
     @pytest.mark.asyncio
     async def test_document_engine_rejected_for_url(self):
         """A URL takes URL engines only — matching the CLI's contract."""
-        result = await extract_content_fn(url="https://example.com/a.pdf", engine="docling")
-        assert "Error" in result
-        assert "Invalid URL engine" in result
+        with pytest.raises(ToolError, match="Invalid URL engine"):
+            await extract_content_fn(url="https://example.com/a.pdf", engine="docling")
 
     @pytest.mark.asyncio
-    async def test_invalid_document_engine_returns_error(self):
-        result = await extract_content_fn(file_path="/tmp/test.pdf", engine="firecrawl")
-        assert "Error" in result
+    async def test_invalid_document_engine_raises(self):
+        with pytest.raises(ToolError) as exc_info:
+            await extract_content_fn(file_path="/tmp/test.pdf", engine="firecrawl")
         for valid in ("auto", "simple", "docling"):
-            assert valid in result
+            assert valid in str(exc_info.value)
 
     @pytest.mark.asyncio
     async def test_extract_error(self):
@@ -87,9 +89,8 @@ class TestExtractContent:
             "content_core.extraction.extract_content", new_callable=AsyncMock
         ) as mock:
             mock.side_effect = Exception("Network error")
-            result = await extract_content_fn(url="https://example.com")
-            assert "Error" in result
-            assert "Network error" in result
+            with pytest.raises(ToolError, match="Network error"):
+                await extract_content_fn(url="https://example.com")
 
     @pytest.mark.asyncio
     async def test_extract_file_with_engine_routes_to_document_engine(self):
@@ -143,5 +144,83 @@ class TestSummarizeContent:
             "content_core.content.summary.summarize", new_callable=AsyncMock
         ) as mock:
             mock.side_effect = Exception("LLM failed")
-            result = await summarize_content_fn(content="text")
-            assert "Error" in result
+            with pytest.raises(ToolError, match="LLM failed"):
+                await summarize_content_fn(content="text")
+
+
+EXTRACT = (
+    "extract_content",
+    {"url": "https://example.com"},
+    "content_core.extraction.extract_content",
+)
+SUMMARIZE = (
+    "summarize_content",
+    {"content": "text"},
+    "content_core.content.summary.summarize",
+)
+
+
+async def _call(tool, arguments):
+    """Make a real in-process ``tools/call`` and return the raw protocol result.
+
+    ``call_tool_mcp`` raises on a top-level JSON-RPC error, so getting a result
+    back also proves the failure was reported as a tool result.
+    """
+    async with Client(mcp) as client:
+        return await client.call_tool_mcp(tool, arguments)
+
+
+def _is_error(result):
+    # The attribute is ``isError`` or ``is_error`` depending on the MCP SDK
+    # version; the wire name is always ``isError``.
+    return result.model_dump(by_alias=True)["isError"]
+
+
+class TestToolCallErrorFlag:
+    """What an MCP client sees: failures carry ``isError``, content never does."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("tool, arguments, backend", [EXTRACT, SUMMARIZE])
+    async def test_content_that_looks_like_an_error_is_a_success(
+        self, tool, arguments, backend
+    ):
+        from content_core.common.state import ExtractionOutput
+
+        text = "Error: Atlas offline"
+        value = ExtractionOutput(content=text) if tool == "extract_content" else text
+        with patch(backend, new_callable=AsyncMock, return_value=value):
+            result = await _call(tool, arguments)
+        assert not _is_error(result)
+        assert result.content[0].text == text
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("tool, arguments, backend", [EXTRACT, SUMMARIZE])
+    @pytest.mark.parametrize(
+        "error, message",
+        [(Exception("Atlas offline"), "Atlas offline"), (TimeoutError(), "TimeoutError")],
+    )
+    async def test_backend_failure_is_flagged(
+        self, tool, arguments, backend, error, message
+    ):
+        with patch(backend, new_callable=AsyncMock, side_effect=error):
+            result = await _call(tool, arguments)
+        assert _is_error(result)
+        assert message in result.content[0].text
+
+    @pytest.mark.asyncio
+    async def test_invalid_arguments_are_flagged(self):
+        result = await _call(
+            "extract_content", {"url": "https://example.com", "engine": "jinaa"}
+        )
+        assert _is_error(result)
+        assert "firecrawl" in result.content[0].text
+
+    @pytest.mark.asyncio
+    async def test_missing_api_key_keeps_the_hint(self):
+        _, arguments, backend = SUMMARIZE
+        with patch(
+            backend, new_callable=AsyncMock, side_effect=Exception("Invalid API key")
+        ):
+            result = await _call("summarize_content", arguments)
+        assert _is_error(result)
+        assert "extract_content tool does not require an API key" in result.content[0].text

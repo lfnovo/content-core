@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- MCP tools report failures with `isError: true` instead of a successful result whose text starts with `Error: ` (#142). This covers failed extractions and summaries and invalid arguments. The messages stay the same without the `Error: ` prefix, except that an exception with no message now reports its type name. Clients that looked for the prefix should read `isError`.
+
 ### Fixed
 - DOCX extraction keeps tables, as markdown tables in their place in the document, and the text of hyperlinks, written as `[text](url)`. Tables were left out entirely, and a linked phrase disappeared from its paragraph.
 - PPTX extraction keeps the text of grouped shapes, nested groups included, and of slide tables, written as markdown tables. Only shapes with text of their own were read, so both were lost.

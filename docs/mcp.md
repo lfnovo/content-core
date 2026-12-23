@@ -102,7 +102,7 @@ For best results with URL extraction, add web crawling API keys:
 
 ## Available Tools
 
-The MCP server provides two tools. Both return plain text responses.
+The MCP server provides two tools. Both return plain text responses. When a call fails or its arguments are invalid, the result has `isError: true` and its text is the error message.
 
 ### extract_content
 
