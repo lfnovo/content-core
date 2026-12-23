@@ -31,13 +31,14 @@ async def extract_content(
     pictures: bool = False,
     no_ocr: bool = False,
 ) -> str:
-    """Extract content from a URL or file. Does not require an API key for most sources (web pages, PDFs, documents, YouTube transcripts). API key is only needed for audio/video transcription.
+    """Extract content from a URL or file. Does not require an API key for most sources (web pages, PDFs, documents, YouTube transcripts). An API key is needed for audio/video transcription and for API-key-backed URL engines such as `specstream` (requires `SPECSTREAM_API_KEY`).
 
     Args:
         url: URL to extract content from (web page, YouTube video, PDF link, etc.)
         file_path: Local file path to extract content from
         engine: Optional extraction engine override, routed by input type.
-            With `url`: auto, simple, firecrawl, jina, crawl4ai.
+            With `url`: auto, simple, firecrawl, jina, crawl4ai, specstream
+            (`specstream` needs SPECSTREAM_API_KEY).
             With `file_path`: auto, simple, docling — `docling` requires
             `pip install "content-core[docling]"` and fails with a
             configuration error when the extra is missing, in which case use
