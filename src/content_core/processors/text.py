@@ -123,10 +123,11 @@ def detect_html(content: str) -> bool:
 
 
 # Every scan below must stay linear in the input size, even for hostile text with
-# thousands of unclosed openers: process_text runs them synchronously inside the
-# event loop. Hence no pattern looks ahead for a terminator ("<x.*?>"); a
-# terminator is searched by _TagScanner, which remembers a failed search so that
-# it is never repeated.
+# thousands of unclosed openers: a quadratic scan burns CPU for minutes per call.
+# _convert_html runs off the event loop (D-004), so the concern is CPU time on
+# hostile input, not a blocked loop. Hence no pattern looks ahead for a
+# terminator ("<x.*?>"); a terminator is searched by _TagScanner, which remembers
+# a failed search so that it is never repeated.
 _COMMENT_END_RE = re.compile(r"-->")
 _TAG_END_RE = re.compile(r">")
 _ATTRIBUTE_DELIMITER_RE = re.compile(r"""[>"']""")
@@ -139,12 +140,6 @@ _HEAD_START_RE = re.compile(r"<head(?=[\s/>])", re.IGNORECASE)
 _HEAD_END_RE = re.compile(r"</head\s*>", re.IGNORECASE)
 _TITLE_START_RE = re.compile(r"<title(?=[\s/>])", re.IGNORECASE)
 _TITLE_END_RE = re.compile(r"</title\s*>", re.IGNORECASE)
-
-# Markdown link/image destinations are generated, not visible, text.
-_MARKDOWN_LINK_OPEN = "]("
-_MARKDOWN_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-_MARKDOWN_FENCE_CLOSE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
-_BACKTICK_RUN_RE = re.compile(r"`+")
 
 
 class _TagScanner:
@@ -234,23 +229,27 @@ def _alnum_length(text: str) -> int:
     return sum(ch.isalnum() for ch in text)
 
 
-def _visible_text_length(html_content: str) -> int:
-    """Letters and digits a faithful conversion should keep.
+def _visible_text_length(html_content: str) -> tuple[int, bool]:
+    """Letters and digits a faithful conversion should keep, and whether an
+    unclosed <script>/<style> element makes the original text decisive.
 
     Ignores what markdownify legitimately discards: <head>, comments and closed
     <script>/<style> elements, plus the markup itself (tag names and attributes,
     quoted ">" included). Unclosed comments, tags and <script>/<style> elements
     are kept as text, so a conversion that swallows them is caught by the guard.
+    An unclosed <script>/<style> is flagged separately: markdownify drops the
+    rest of the document after it, and real HTML does not leave one open.
     Single pass, linear in the input size.
     """
     text = strip_html_head(html_content)
     scanner = _TagScanner(text)
     total = 0
+    unclosed_raw_text = False
     pos = 0
     while True:
         lt = text.find("<", pos)
         if lt < 0:
-            return total + _alnum_length(html.unescape(text[pos:]))
+            return total + _alnum_length(html.unescape(text[pos:])), unclosed_raw_text
         total += _alnum_length(html.unescape(text[pos:lt]))
         pos = lt + 1
 
@@ -273,110 +272,18 @@ def _visible_text_length(html_content: str) -> int:
             close = scanner.search(_RAW_TEXT_CLOSE_RES[raw_text.group(1).lower()], tag_end)
             if close:
                 pos = close.end()
-
-
-def _markdown_segments(markdown: str) -> list[tuple[bool, str]]:
-    """Split markdown into (is_code, text) segments: fenced blocks and inline spans.
-
-    Follows CommonMark: an unclosed fence runs to the end of the document and a
-    code span closes at the next backtick run of the same length. Linear time.
-    """
-    segments: list[tuple[bool, str]] = []
-    prose: list[str] = []
-    code: list[str] = []
-    fence = ""
-
-    def flush_prose() -> None:
-        if prose:
-            segments.extend(_inline_code_segments("".join(prose)))
-            prose.clear()
-
-    for line in markdown.splitlines(keepends=True):
-        if not fence:
-            opener = _MARKDOWN_FENCE_RE.match(line.rstrip("\r\n"))
-            if opener and not (opener.group(1)[0] == "`" and "`" in opener.group(2)):
-                flush_prose()
-                fence = opener.group(1)
-                code.append(line)
             else:
-                prose.append(line)
-            continue
-        code.append(line)
-        closer = _MARKDOWN_FENCE_CLOSE_RE.match(line.rstrip("\r\n"))
-        if closer and closer.group(1)[0] == fence[0] and len(closer.group(1)) >= len(fence):
-            segments.append((True, "".join(code)))
-            code.clear()
-            fence = ""
-    if fence:
-        segments.append((True, "".join(code)))
-    flush_prose()
-    return segments
+                unclosed_raw_text = True
 
 
-def _inline_code_segments(text: str) -> list[tuple[bool, str]]:
-    runs = [(m.start(), m.end()) for m in _BACKTICK_RUN_RE.finditer(text)]
-    next_same: list[int | None] = [None] * len(runs)
-    latest: dict[int, int] = {}
-    for index in range(len(runs) - 1, -1, -1):
-        length = runs[index][1] - runs[index][0]
-        next_same[index] = latest.get(length)
-        latest[length] = index
+def _converted_text_length(html_content: str) -> int:
+    """Letters and digits in a stripped conversion of ``html_content``.
 
-    segments: list[tuple[bool, str]] = []
-    cursor = 0
-    index = 0
-    while index < len(runs):
-        closing = next_same[index]
-        if closing is None:
-            index += 1
-            continue
-        segments.append((False, text[cursor : runs[index][0]]))
-        segments.append((True, text[runs[index][0] : runs[closing][1]]))
-        cursor = runs[closing][1]
-        index = closing + 1
-    segments.append((False, text[cursor:]))
-    return segments
-
-
-def _strip_link_destinations(markdown: str) -> str:
-    """Drop ``](destination)`` and the alt text of ``![alt](src)`` images.
-
-    None of it is visible text in the source HTML (href, src, title and alt are
-    attributes). Linear time: every search either advances past the text it
-    consumed or fails once for good.
+    A second markdownify pass with <a> and <img> stripped keeps a link's text,
+    drops link destinations and image alt text, and leaves code as it is,
+    matching what _visible_text_length counts.
     """
-    kept: list[str] = []
-    cursor = 0
-    search_from = 0
-    while True:
-        link = markdown.find(_MARKDOWN_LINK_OPEN, search_from)
-        if link < 0:
-            break
-        closing = markdown.find(")", link + len(_MARKDOWN_LINK_OPEN))
-        if closing < 0:
-            break
-        keep_until = link
-        image = markdown.rfind("![", cursor, link)
-        if image >= 0 and "]" not in markdown[image + 2 : link]:
-            keep_until = image
-        kept.append(markdown[cursor:keep_until])
-        cursor = closing + 1
-        search_from = cursor
-    kept.append(markdown[cursor:])
-    return "".join(kept)
-
-
-def _converted_text_length(markdown: str) -> int:
-    """Letters and digits in converted markdown that are visible text.
-
-    Link destinations and image alt text are excluded, matching what
-    _visible_text_length counts. Code (fenced or inline) is kept as is, since
-    there a ``](...)`` is text the reader sees.
-    """
-    return sum(
-        _alnum_length(text if is_code else _strip_link_destinations(text))
-        for is_code, text in _markdown_segments(markdown)
-    )
+    return _alnum_length(md(strip_html_head(html_content), strip=["a", "img"]))
 
 
 async def extract_text_file(file_path: str, config: ContentCoreConfig) -> ExtractionOutput:
@@ -409,12 +316,17 @@ def _convert_html(content: str) -> tuple[str, str] | None:
     logger.debug("HTML detected in content, converting to markdown")
     title = extract_html_title(content)
     converted = md(strip_html_head(content), heading_style="ATX", bullets="-")
-    expected = _visible_text_length(content)
-    retained = _converted_text_length(converted)
+    expected, unclosed_raw_text = _visible_text_length(content)
+    if unclosed_raw_text:
+        logger.warning(
+            "HTML conversion found an unclosed <script> or <style>; keeping original content"
+        )
+        return None
+    retained = _converted_text_length(content)
     if expected and retained < expected * HTML_MIN_RETAINED_RATIO:
         logger.warning(
             f"HTML conversion kept only {retained} of {expected} letters and digits "
-            "(unclosed <script>/<style> or quoted tags?); keeping original content"
+            "(quoted tags?); keeping original content"
         )
         return None
     return converted, title

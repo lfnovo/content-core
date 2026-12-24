@@ -75,6 +75,22 @@ class TestProcessText:
         assert result.source_type == "text"
         assert result.identified_type == "text/plain"
 
+    @pytest.mark.parametrize("raw_tag", ["<script>", "<style>"])
+    async def test_unclosed_raw_text_past_midpoint_keeps_original(self, config, raw_tag):
+        # Two closed paragraphs trip detection; the unclosed <script>/<style>
+        # sits past the midpoint, so the ratio guard alone would keep the
+        # truncated conversion.
+        text = (
+            "<p>" + "alpha " * 20 + "</p><p>" + "beta " * 20 + "</p>"
+            f"<p>quoted {raw_tag} and then " + "tail words " * 10 + "</p>"
+        )
+        assert detect_html(text) is True
+        assert _visible_text_length(text)[1] is True
+        with patch("content_core.processors.text.logger") as mock_logger:
+            result = await process_text(text, config)
+        assert result.content == text
+        mock_logger.warning.assert_called_once()
+
     async def test_long_link_destination_does_not_mask_lost_text(self, config):
         href = "https://example.com/" + "a" * 500
         text = (
@@ -246,66 +262,56 @@ class TestLossMeasurement:
             "<head><title>T</title></head><!-- hidden --><p class='x'>Ab1</p>"
             "<script>var x = 1;</script><style>p{}</style>&amp;c"
         )
-        assert _visible_text_length(text) == 4
+        assert _visible_text_length(text) == (4, False)
 
     def test_visible_text_keeps_unclosed_constructs_as_text(self):
-        assert _visible_text_length("<p>a</p><script>bcd") == 4
-        assert _visible_text_length("<p>a</p><!-- bcd") == 4
-        assert _visible_text_length("a < b and c > d") == 7
+        assert _visible_text_length("<p>a</p><script>bcd") == (4, True)
+        assert _visible_text_length("<p>a</p><style>bcd") == (4, True)
+        assert _visible_text_length("<p>a</p><!-- bcd") == (4, False)
+        assert _visible_text_length("a < b and c > d") == (7, False)
 
     def test_visible_text_skips_gt_inside_quoted_attributes(self):
-        assert _visible_text_length('<div data-note="x > long value">OK</div>') == 2
-        assert _visible_text_length("<a title='a > b'>OK</a>") == 2
+        assert _visible_text_length('<div data-note="x > long value">OK</div>') == (2, False)
+        assert _visible_text_length("<a title='a > b'>OK</a>") == (2, False)
 
     def test_converted_length_ignores_link_destinations_and_image_alt(self):
-        markdown = "See [the link](https://example.com/abc) and ![alt text](img.png) end"
-        assert _converted_text_length(markdown) == len("Seethelinkandend")
+        html = (
+            '<p>See <a href="https://example.com/abc">the link</a> '
+            'and <img src="img.png" alt="alt text"> end</p>'
+        )
+        assert _converted_text_length(html) == len("Seethelinkandend")
 
-    def test_converted_length_keeps_fenced_code_as_is(self):
-        markdown = "Intro\n\n```\n[a](http://x)\n```\n\nTail [b](http://y)"
-        assert _converted_text_length(markdown) == len("Intro") + len("ahttpx") + len("Tail") + 1
-
-    def test_converted_length_unclosed_fence_runs_to_the_end(self):
-        assert _converted_text_length("~~~\n[a](http://x)\nmore") == len("ahttpxmore")
-
-    def test_converted_length_indented_fence_line_does_not_close_block(self):
-        markdown = "```\n    ```\n[a](http://x)\n```\n[b](http://yyyy)"
-        assert _converted_text_length(markdown) == len("ahttpx") + len("b")
-
-    def test_converted_length_fence_indented_up_to_three_spaces_closes_block(self):
-        markdown = "```\n[a](http://x)\n   ```\n[b](http://y)"
-        assert _converted_text_length(markdown) == len("ahttpx") + len("b")
-
-    def test_converted_length_closing_fence_needs_same_character_and_length(self):
-        markdown = "````\n[a](http://x)\n```\n~~~~\n[b](http://y)"
-        assert _converted_text_length(markdown) == len("ahttpxbhttpy")
-
-    def test_converted_length_keeps_inline_code_as_is(self):
-        markdown = "Use `[a](http://x)` and [b](http://y)"
-        assert _converted_text_length(markdown) == len("Use") + len("ahttpx") + len("and") + 1
+    def test_converted_length_keeps_code_as_is(self):
+        html = "<p>Intro</p><pre>[a](http://x)</pre><p>Tail <a href='http://y'>b</a></p>"
+        assert _converted_text_length(html) == len("Intro") + len("ahttpx") + len("Tail") + 1
 
 
 def _pad(opener: str, count: int = 20_000, size: int = 1_000_000) -> str:
     return (opener + "x" * (size // count - len(opener))) * count
 
 
+def _adversarial_inputs(size: int = 1_000_000) -> dict[str, str]:
+    count = size // 50
+    return {
+        "unclosed_script": "<p>a</p><p>b</p>" + _pad("<script>", count, size),
+        "unclosed_style": "<p>a</p><p>b</p>" + _pad("<style>", count, size),
+        "unclosed_comment": "<p>a</p><p>b</p>" + _pad("<!--", count, size),
+        "unterminated_tag": "<!doctype html>" + _pad("<x", count, size),
+        "unterminated_structural_tag": _pad("<p ", count, size),
+        "unclosed_quote": "<p>a</p><p>b</p>" + _pad('<a title="', count, size),
+        "unclosed_head": "<p>a</p><p>b</p>" + _pad("<head>", count, size),
+        "unclosed_title": "<p>a</p><p>b</p>" + _pad("<title>", count, size),
+        "closed_comments_without_document": "<!--a-->" * (size // 8),
+        "many_openers_no_closers": _pad("<div>", count, size),
+    }
+
+
 # Roughly 1 MB inputs with 20,000 unclosed openers. Scans that look ahead for a
-# terminator from every opener take minutes on these; linear ones take well
-# under a second. The bound is generous so a loaded CI runner cannot trip it,
-# yet far below the quadratic runtime (over 40 s per input on the old scans).
-ADVERSARIAL_INPUTS = {
-    "unclosed_script": "<p>a</p><p>b</p>" + _pad("<script>"),
-    "unclosed_style": "<p>a</p><p>b</p>" + _pad("<style>"),
-    "unclosed_comment": "<p>a</p><p>b</p>" + _pad("<!--"),
-    "unterminated_tag": "<!doctype html>" + _pad("<x"),
-    "unterminated_structural_tag": _pad("<p "),
-    "unclosed_quote": "<p>a</p><p>b</p>" + _pad('<a title="'),
-    "unclosed_head": "<p>a</p><p>b</p>" + _pad("<head>"),
-    "unclosed_title": "<p>a</p><p>b</p>" + _pad("<title>"),
-    "closed_comments_without_document": "<!--a-->" * 120_000,
-    "many_openers_no_closers": _pad("<div>"),
-}
-ADVERSARIAL_TIME_LIMIT_SECONDS = 30.0
+# terminator from every opener take minutes on these; linear ones take a small
+# fraction of a second. The bound leaves headroom for a loaded CI runner while
+# still failing a slow regression, not only a hang.
+ADVERSARIAL_INPUTS = _adversarial_inputs()
+ADVERSARIAL_TIME_LIMIT_SECONDS = 5.0
 
 
 class TestAdversarialInput:
@@ -325,6 +331,25 @@ class TestAdversarialInput:
         extract_html_title(text)
         strip_html_head(text)
         assert time.perf_counter() - started < ADVERSARIAL_TIME_LIMIT_SECONDS
+
+    @pytest.mark.parametrize("name", ADVERSARIAL_INPUTS)
+    def test_scans_scale_linearly(self, name):
+        small = _adversarial_inputs(size=250_000)[name]
+        large = ADVERSARIAL_INPUTS[name]
+
+        def scan(text):
+            started = time.perf_counter()
+            detect_html(text)
+            _visible_text_length(text)
+            extract_html_title(text)
+            strip_html_head(text)
+            return time.perf_counter() - started
+
+        small_time = scan(small)
+        large_time = scan(large)
+        # Four times the input should take about four times as long; quadratic
+        # scans grow about sixteen times. The floor absorbs CI scheduling noise.
+        assert large_time < small_time * 8 + 0.5, (small_time, large_time)
 
     @pytest.mark.parametrize("markdown", ["`" * 1_000_000, "](" * 500_000, "![a" * 300_000, "```\n" * 200_000])
     def test_converted_length_stays_linear(self, markdown):
