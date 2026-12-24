@@ -25,8 +25,8 @@ dependencies = [
     "readability-lxml>=0.8.4.1",
     "firecrawl-py>=4.13.0",
     # Not imported by content-core: pdfplumber and python-pptx pull it in. Kept
-    # only to set a version floor without known vulnerabilities. Pillow 13
-    # needs Python 3.11+, so 3.10 stays on the last fixed 12.x release.
+    # only as a security floor. Pillow 13 needs Python 3.11+, so 3.10 stays on
+    # 12.3.0 and remains exposed to the advisories fixed only in 13.0.0.
     "pillow>=13.0.0; python_version >= '3.11'",
     "pillow>=12.3.0; python_version < '3.11'",
     "pytubefix>=10.0.0",
