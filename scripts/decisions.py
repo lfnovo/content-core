@@ -10,19 +10,22 @@ Usage:
 Decision records are `<dir>/D-NNN-slug.md` files with a small YAML front matter
 (id, title, status, refines, pairs_with, supersedes). The feature map is a JSON
 file whose features link to decisions through `governed_by`; it is the only
-place where decisions and features are linked. See ../references/format.md.
+place where decisions and features are linked. The format is in <dir>/README.md.
 
 check   validates the format, the links between decisions, the feature map's
         references and, with --base, that no active decision changed except to
         become superseded, or to be amended in place when the change declares it
-        (an `Amends: D-NNN` line in a commit message of base..HEAD, or --amends).
-        Exit 0 when clean, 1 when an error was found, 2 when the input cannot
-        be read.
+        (an `Amends: D-NNN` line in a commit message of base..HEAD, or --amends),
+        and that the feature map was not removed.
 index   writes <dir>/INDEX.md, generated from the files; --check only reports
         whether it is stale (exit 1), --stdout prints it.
 impact  for a decision id, lists the decisions that refine it (transitively) and
         the features it governs, inherited ones included; for a feature id, lists
-        every decision that governs it, through its ancestors.
+        every decision that governs it, through its ancestors. Exit 1 when an id
+        is unknown or the files have errors, because the answer may be wrong.
+
+Every command exits 0 when clean, 1 when it found a problem and 2 when it could
+not read its input; for index, records with errors are input it cannot read.
 
 Only links between files the team writes are checked. Whether the code follows a
 decision is a judgment, left to the person or agent reading it.
@@ -43,6 +46,7 @@ from pathlib import Path
 FILE_RE = re.compile(r"^(D-\d{3,})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 ID_RE = re.compile(r"^D-\d{3,}$")
 MENTION_RE = re.compile(r"\bD-\d{3,}\b")
+STATUS_RE = re.compile(r"""^status[ \t]*:[ \t]*(["']?)(active|superseded)\1(?=[ \t]*(?:#.*)?$)""", re.M)
 AMENDS_RE = re.compile(r"^[ \t]*amends:(.*)$", re.I | re.M)
 LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
 FIELDS = ("id", "title", "status", "refines", "pairs_with", "supersedes")
@@ -430,6 +434,17 @@ def declared_amends(root: Path, base: str, report: Report) -> set[str]:
     return {i for value in AMENDS_RE.findall(log.stdout) for i in MENTION_RE.findall(value)}
 
 
+def with_status(raw: str, status: str | None = None) -> str:
+    """The record with its status line written one way, quoted or not, and optionally changed."""
+    return STATUS_RE.sub(lambda m: f"status: {status or m.group(2)}", raw, count=1)
+
+
+def check_map_kept(root: Path, path: Path, base: str, report: Report) -> None:
+    rel = path.resolve().relative_to(root.resolve()).as_posix()
+    if not path.exists() and git(root, "cat-file", "-e", f"{base}:{rel}").returncode == 0:
+        report.error(path.name, f"existed at {base} and is gone; no decision is linked to a feature without it")
+
+
 def check_immutability(
     root: Path,
     directory: Path,
@@ -468,10 +483,7 @@ def check_immutability(
             continue
         if new.raw == old_raw:
             continue
-        flipped = re.sub(
-            r"^status:\s*active\b", "status: superseded", old_raw, count=1, flags=re.M
-        )
-        if new.raw == flipped:
+        if with_status(new.raw) == with_status(old_raw, "superseded"):
             continue
         edited.add(new.id)
         if new.id in amends and new.status == "active":
@@ -501,9 +513,6 @@ def check_immutability(
 
 def run_check(args, root: Path, directory: Path, features_path: Path) -> int:
     report = Report()
-    if not directory.is_dir():
-        print(f"no decisions directory at {directory}", file=sys.stderr)
-        return 2
     decisions = load_decisions(directory, report)
     features = load_features(features_path, report)
     check_links(decisions, report)
@@ -511,6 +520,7 @@ def run_check(args, root: Path, directory: Path, features_path: Path) -> int:
     check_features(features, decisions, root, features_path, report)
     if args.base:
         check_immutability(root, directory, decisions, args.base, set(args.amends), report)
+        check_map_kept(root, features_path, args.base, report)
     elif args.amends:
         report.warn("--amends", "has no effect without --base")
     index_path = directory / INDEX_NAME
@@ -707,7 +717,7 @@ def run_impact(args, root: Path, directory: Path, features_path: Path) -> int:
                 print(f"  start at:     {', '.join(item['paths']) or '-'}")
         for target in unknown:
             print(f"unknown id: {target}", file=sys.stderr)
-    return 1 if unknown else 0
+    return 1 if unknown or report.errors else 0
 
 
 # --- main --------------------------------------------------------------------
@@ -749,6 +759,9 @@ def main(argv: list[str]) -> int:
     root = repo_root(args.root)
     directory = root / args.dir
     features_path = root / args.features
+    if not directory.is_dir():
+        print(f"no decisions directory at {directory}", file=sys.stderr)
+        return 2
     handlers = {"check": run_check, "index": run_index, "impact": run_impact}
     try:
         return handlers[args.command](args, root, directory, features_path)
