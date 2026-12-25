@@ -20,12 +20,8 @@
 - `make ruff` modifies files. Lint and mypy are not release gates (`AGENTS.md`).
 - E2E suites may call paid services or download large models. Select and authorize
   their scope before execution; skips and missing credentials are not passes.
-- The default `python3` on the current maintainer machine is older than the plugin
-  scripts require. Use an available Python >=3.11 for profile/run-record scripts;
-  this does not change the package's Python >=3.10 compatibility requirement.
-- On 2026-09-05 the Dependabot API returned HTTP 403 with alerts disabled. Security
-  alerts were unverified, not absent. Recheck on each release.
-- `released` is not currently a repository label. Creating it or applying release
-  labels requires the owner's agreement; do not create labels during bootstrap.
+- The Dependabot alerts API can answer HTTP 403 because alerts are disabled. That
+  leaves them unverified, not absent. Recheck on each release.
+- Applying the `released` label to issues and PRs requires the owner's agreement.
 - `.gitattributes` export-ignore affects Git archives, not necessarily Hatch's
   sdist selection. Inspect the built sdist for accidental local-state inclusion.

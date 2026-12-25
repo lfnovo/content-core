@@ -1,6 +1,6 @@
 # Decisions and feature map
 
-These files hold Content Core's product principles, each written as a rule that a pull request can cite and a reviewer can check. Code conventions (how code is written here) live in `ARCHITECTURE.md`; the code map lives in `AGENTS.md`.
+These files hold Content Core's product principles, each written as a rule that a pull request can cite and a reviewer can check. Code conventions (how code is written here) and the map of the code live in `ARCHITECTURE.md`.
 
 - each decision is one file, `D-NNN-slug.md`, with links to the decisions it refines;
 - `features.json` (at the repository root) lists what Content Core does, each feature linked to the decisions that govern it and the code where reading starts. It is the only place decisions and features are linked;
