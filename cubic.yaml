@@ -11,7 +11,6 @@ version: 1
 reviews:
   ignore:
     files:
-      - 'CHANGELOG.md'
       - 'decisions/INDEX.md'      # generated
       - 'scripts/decisions.py'    # copied from the oss-maintainer plugin
 
