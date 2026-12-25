@@ -3,10 +3,10 @@
 ## Agreement and versioning
 
 Follow `CONTRIBUTING.md` for PR delivery, `AGENTS.md` for canonical validation,
-`ARCHITECTURE.md` for compatibility decisions and `CHANGELOG.md` for SemVer.
-The existing architecture decision treats fixes to hidden extraction errors as
-2.x fixes. New supported formats and public API additions are minor changes;
-breaking supported consumer contracts require explicit version review. The owner
+`decisions/` for compatibility and `CHANGELOG.md` for SemVer.
+Fixes to hidden extraction errors are 2.x fixes
+(`decisions/D-007-raise-or-degrade.md`). New supported formats and public API
+additions are minor changes; breaking supported consumer contracts require explicit version review. The owner
 decides the release number. Artifact: pypi-library; distribution trigger: `make release`,
 which publishes the reviewed draft GitHub Release (`release: published`).
 
@@ -20,8 +20,9 @@ final candidate GO permits `make release`.
 
 Fetch tags after bootstrap. Compare the latest release with the candidate; audit
 all behavior changes and their issue/PR references against the changelog. Record
-the candidate SHA, pre-existing working-tree changes and chosen checks under
-`.maintainer/state/`. Keep user files, including untracked files, intact.
+the candidate SHA, pre-existing working-tree changes and chosen checks on the
+release PR; logs and scratch files go to a temporary folder outside the repository.
+Keep user files, including untracked files, intact.
 
 Run `make test` from the candidate checkout and retain the log/exit status.
 Require successful Test workflow jobs for Python 3.10, 3.11 and 3.12, plus Package,
@@ -66,7 +67,7 @@ gate after the version cut is integrated.
 
 The matrix distinguishes automated regression coverage from optional live checks.
 The owner reviews results and explicit unverified paths; that acknowledgment is
-`bucket-c`. If a manual check is made mandatory for the candidate, it must actually
+`owner-checks`. If a manual check is made mandatory for the candidate, it must actually
 pass. Missing credentials remain unverified and never receive an inferred pass.
 Neither this profile nor its approval authorizes paid calls or large model runs.
 
@@ -84,7 +85,7 @@ credits and approve the exact notes before publication.
 After the final candidate is integrated and validated, prepare its tag with
 `make tag` from that exact commit. Verify the remote tag resolves to the candidate.
 Create a draft with `gh release create <tag> --verify-tag --draft --title <version>
---notes-file .maintainer/state/release-notes.md`. A draft is preparation, not GO.
+--notes-file <notes file in the temporary folder>`. A draft is preparation, not GO.
 Do not use a tag from an older commit whose workflow still publishes on tag push.
 
 ## Publish — only after GO

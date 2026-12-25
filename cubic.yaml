@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://cubic.dev/schema/cubic-repository-config.schema.json
+#
+# Settings of the Cubic AI reviewer: https://docs.cubic.dev/configure/cubic-yaml
+# The rules are in REVIEW.md, which Cubic does not detect by itself. An agent reads
+# only the first 10,000 characters of its description plus its files and drops the
+# rest without a warning, so keep REVIEW.md short. What is not set here, such as the
+# sensitivity, keeps its value from the Cubic dashboard.
+
+version: 1
+
+reviews:
+  ignore:
+    files:
+      - 'CHANGELOG.md'
+      - 'decisions/INDEX.md'      # generated
+      - 'scripts/decisions.py'    # copied from the oss-maintainer plugin
+
+  custom_rules:
+    - name: Review rules
+      description: |
+        Review the PR against the linked REVIEW.md: what to report and at which severity.
+        Name the rule or decision in each finding, write one comment per root cause, and
+        group wording and style into a single P3 comment. The active decisions in
+        decisions/ win over every other document.
+      file_paths:
+        - REVIEW.md
