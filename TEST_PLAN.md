@@ -14,7 +14,7 @@ What each group of tests proves, what it needs and when to run it. The tests the
 
 | File | Covers | Needs |
 |---|---|---|
-| `test_url_engines.py` | `simple`, Firecrawl, Jina, Crawl4AI and the `auto` fallback | Direct access to the target site; `FIRECRAWL_API_KEY`; for Crawl4AI, a local Playwright browser, or `CRAWL4AI_API_URL` (and `CRAWL4AI_API_TOKEN` if the server asks for it) |
+| `test_url_engines.py` | `simple`, Firecrawl, Jina, Crawl4AI and the `auto` fallback | Direct access to the target site; `FIRECRAWL_API_KEY`; for Crawl4AI, its package (in the dev group) and a local Playwright browser, or the package and `CRAWL4AI_API_URL` (and `CRAWL4AI_API_TOKEN` if the server asks for it) |
 | `test_youtube.py` | A real transcript | An IP that YouTube does not block |
 | `test_remote.py` | A PDF downloaded from arXiv | Network |
 | `test_media.py` | MP3 and MP4 transcription | A key for the configured speech-to-text provider; each run is paid |
