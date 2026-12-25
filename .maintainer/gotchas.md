@@ -1,27 +1,5 @@
-# Release gotchas
+# Gotchas
 
-- `make release` publishes the existing draft GitHub Release and starts PyPI
-  distribution through `release: published`. It requires the exact candidate GO.
-  `make tag` only creates/pushes the version tag under the current workflow; saving
-  a draft release does not distribute to PyPI. Tags pointing to old workflow
-  revisions can still carry the former tag-push trigger; do not use them for a cut.
-- The GitHub Release must reference the validated candidate. Verify the remote
-  tag's resolved commit before publication. The Package job rejects a release tag
-  that differs from the project version (with or without the `v` prefix).
-- `published` covers releases published directly or from drafts, including
-  prereleases. Editing an already published release does not trigger a new upload.
-- `Publish` builds again in its reusable Package job, then uploads those validated
-  bytes to PyPI without rebuilding in the publish job. Pre-GO and release-run builds
-  are separate artifacts; compare hashes and verify the actual registry files.
-- `uv build` alone is not the package gate. Exercise the installed library, CLI
-  and real MCP initialization response outside the checkout.
-- `uv run --isolated --no-project` does not itself isolate Python imports. Use
-  a temporary working directory, absolute wheel/fixture paths and `python -I`.
-- `make ruff` modifies files. Lint and mypy are not release gates (`AGENTS.md`).
-- E2E suites may call paid services or download large models. Select and authorize
-  their scope before execution; skips and missing credentials are not passes.
-- The Dependabot alerts API can answer HTTP 403 because alerts are disabled. That
-  leaves them unverified, not absent. Recheck on each release.
-- Applying the `released` label to issues and PRs requires the owner's agreement.
-- `.gitattributes` export-ignore affects Git archives, not necessarily Hatch's
-  sdist selection. Inspect the built sdist for accidental local-state inclusion.
+Fragile areas, learned from releases. One that holds three times becomes a test, a CI check or a rule. What concerns publishing is in `release/runbook.md`.
+
+- Dependabot alerts are disabled in this repository, so their API answers HTTP 403. That means unverified, not "no alerts".
