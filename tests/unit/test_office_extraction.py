@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from content_core.common.exceptions import FileOperationError
 from content_core.config import ContentCoreConfig
 from content_core.processors.document import extract_office
 
@@ -229,7 +230,7 @@ class TestOdtContent:
 
     async def test_whole_file_failure_propagates(self):
         with patch(LOAD, side_effect=ValueError("not an ODF file")):
-            with pytest.raises(ValueError, match="not an ODF file"):
+            with pytest.raises(FileOperationError, match="not an ODF file"):
                 await extract_odt_content("/fake/broken.odt")
 
 
@@ -445,3 +446,52 @@ class TestPptxContent:
             "Revenue grew 12%\n\nCosts fell 3%\n\n"
             "| Region | Sales |\n| --- | --- |\n| EMEA | 4.2M \\| net |"
         )
+
+
+# --- a file that cannot be read raises instead of returning empty content ---
+
+from openpyxl import Workbook  # noqa: E402
+
+from content_core import extract_content  # noqa: E402
+
+OFFICE_EXTENSIONS = ["docx", "xlsx", "pptx", "odt", "ods", "odp"]
+
+
+class TestUnreadableOfficeFile:
+    @pytest.mark.parametrize("extension", OFFICE_EXTENSIONS)
+    async def test_corrupt_file_raises_typed_error(self, tmp_path, extension):
+        path = tmp_path / f"bad.{extension}"
+        path.write_text("not a real file")
+
+        with pytest.raises(FileOperationError, match=f"bad.{extension}"):
+            await extract_content(
+                file_path=str(path), config=ContentCoreConfig(document_engine="simple")
+            )
+
+    @pytest.mark.parametrize("extension", OFFICE_EXTENSIONS)
+    async def test_missing_file_raises_file_not_found(self, tmp_path, extension):
+        with pytest.raises(FileNotFoundError):
+            await extract_content(
+                file_path=str(tmp_path / f"missing.{extension}"),
+                config=ContentCoreConfig(document_engine="simple"),
+            )
+
+    async def test_document_without_text_returns_empty_content(self, tmp_path):
+        path = tmp_path / "empty.docx"
+        WordDocument().save(str(path))
+
+        result = await extract_content(
+            file_path=str(path), config=ContentCoreConfig(document_engine="simple")
+        )
+
+        assert result.content == ""
+
+    async def test_empty_workbook_does_not_raise(self, tmp_path):
+        path = tmp_path / "empty.xlsx"
+        Workbook().save(str(path))
+
+        result = await extract_content(
+            file_path=str(path), config=ContentCoreConfig(document_engine="simple")
+        )
+
+        assert "# Sheet: Sheet" in result.content

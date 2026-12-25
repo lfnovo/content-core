@@ -4,6 +4,7 @@ from docx import Document  # type: ignore
 from docx.table import Table, _Cell  # type: ignore
 from docx.text.hyperlink import Hyperlink  # type: ignore
 
+from content_core.common.exceptions import FileOperationError
 from content_core.logging import logger
 
 
@@ -133,9 +134,12 @@ async def extract_docx_content_detailed(file_path):
 
             return "\n\n".join(content)
 
+        except FileNotFoundError:
+            raise
         except Exception as e:
-            logger.error(f"Failed to extract DOCX content: {e}")
-            return None
+            raise FileOperationError(
+                f"DOCX extraction failed for {file_path}: {e}"
+            ) from e
 
     return await asyncio.get_event_loop().run_in_executor(None, _extract)
 

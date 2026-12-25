@@ -5,6 +5,7 @@ Docling-based document extraction processor.
 from typing import Optional
 from urllib.parse import urlsplit
 
+from content_core.common.exceptions import FileOperationError
 from content_core.config import ContentCoreConfig
 from content_core.common.messages import DOCLING_MISSING_MESSAGE
 from content_core.common.state import ExtractionOutput
@@ -126,7 +127,12 @@ async def extract_docling(source: str, config: ContentCoreConfig) -> ExtractionO
     if not source:
         raise ValueError("No input provided for Docling extraction.")
 
-    result = converter.convert(source)
+    try:
+        result = converter.convert(source)
+    except (FileNotFoundError, ImportError):
+        raise
+    except Exception as e:
+        raise FileOperationError(f"Docling extraction failed for {source}: {e}") from e
     doc = result.document
 
     fmt = config.docling_output_format

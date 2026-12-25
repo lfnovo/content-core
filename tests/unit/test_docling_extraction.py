@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from content_core.common.exceptions import FileOperationError
 from content_core.config import ContentCoreConfig
 from content_core.processors.document.docling import extract_docling
 
@@ -163,3 +164,21 @@ class TestExtractDocling:
             assert pipeline_call_kwargs["do_formula_enrichment"] == config.docling_formulas
             assert pipeline_call_kwargs["do_picture_description"] is True
             assert pipeline_call_kwargs["do_chart_extraction"] is True
+
+
+class TestDoclingConversionFailure:
+    async def _extract(self, mock_converter, error):
+        mock_converter.convert.side_effect = error
+        with patch(
+            "content_core.processors.document.docling.DocumentConverter",
+            return_value=mock_converter,
+        ):
+            await extract_docling("/fake/doc.pdf", ContentCoreConfig())
+
+    async def test_failed_conversion_raises_typed_error(self, mock_converter):
+        with pytest.raises(FileOperationError, match="/fake/doc.pdf: broken"):
+            await self._extract(mock_converter, RuntimeError("broken"))
+
+    async def test_missing_file_is_not_wrapped(self, mock_converter):
+        with pytest.raises(FileNotFoundError):
+            await self._extract(mock_converter, FileNotFoundError("/fake/doc.pdf"))
