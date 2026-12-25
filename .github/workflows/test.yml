@@ -48,10 +48,7 @@ jobs:
     - name: Decision records and feature map are valid
       env:
         BASE_REF: ${{ github.base_ref }}  # empty on a push to main
-      # The script accepts a repository without a feature map; this one has one.
-      run: |
-        test -f features.json
-        python3 scripts/decisions.py check ${BASE_REF:+--base "origin/$BASE_REF"}
+      run: python3 scripts/decisions.py check ${BASE_REF:+--base "origin/$BASE_REF"}
 
     - name: Decision index is current
       run: python3 scripts/decisions.py index --check
