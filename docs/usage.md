@@ -530,12 +530,12 @@ The summarization prompt is built in and cannot be replaced. Use `context` to st
 
 ## Retry Behavior
 
-Content Core retries transient failures (timeouts, connection errors, rate limits, HTTP 5xx) with exponential backoff and jitter. Permanent failures, such as a 404, an unsupported file or a configuration error, are not retried. The limits are fixed:
+Content Core retries transient failures (timeouts, connection errors, rate limits, temporary server errors) with exponential backoff and jitter. Permanent failures, such as a 404, an unsupported file or a configuration error, are not retried. The limits are fixed:
 
 | Operation | Attempts | Longest wait between attempts |
 |---|---|---|
 | YouTube | 5 | 60s |
-| URL engines with an API (Firecrawl, Jina, Crawl4AI) | 3 | 30s |
+| Firecrawl, Jina and Crawl4AI (local or Docker) | 3 | 30s |
 | Direct page requests (`simple` engine, type detection, Reddit) | 3 | 10s |
 | Remote file download | 3 | 15s |
 | Audio transcription, per segment | 3 | 30s |
