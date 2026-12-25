@@ -1,0 +1,19 @@
+.maintainer/release/test-matrix.md
+  s_409d3e9402a965::t_7bc817b5474c78 13,17-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6cdefbf9720f405b834a3d8daaead25f33a345ee",
+  "prompts": {},
+  "sessions": {
+    "s_409d3e9402a965": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "339a9444-7d19-4b9b-92c8-498391c37fb1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
