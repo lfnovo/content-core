@@ -524,28 +524,22 @@ All network requests (aiohttp, YouTube fetching, Crawl4AI, Esperanto models) aut
 
 Note: Firecrawl does not support client-side proxy configuration. Configure proxy on the Firecrawl server side instead.
 
-## Custom Prompt Templates
+## Summarization Prompt
 
-Content Core uses built-in prompts for summarization. You can override them by setting the `PROMPT_PATH` environment variable:
-
-```bash
-PROMPT_PATH=/path/to/your/custom/prompts
-```
-
-When a prompt template is requested, Content Core checks your custom directory first. If the template is not found there, it falls back to the built-in prompts.
+The summarization prompt is built in and cannot be replaced. Use `context` to steer the result, for example `context="bullet points, in Portuguese"`.
 
 ## Retry Behavior
 
-Content Core automatically retries transient failures (network timeouts, API rate limits, connection errors) with exponential backoff and jitter. This applies to all external operations including URL extraction, audio transcription, YouTube fetching, and LLM calls.
+Content Core retries transient failures (timeouts, connection errors, rate limits, HTTP 5xx) with exponential backoff and jitter. Permanent failures, such as a 404, an unsupported file or a configuration error, are not retried. The limits are fixed:
 
-Retries are configured with sensible defaults and require no setup. If you need to tune retry behavior for specific scenarios (e.g., aggressive rate limits), you can override settings via environment variables:
-
-```bash
-# Pattern: CCORE_{OPERATION}_{PARAM}
-CCORE_YOUTUBE_MAX_RETRIES=10
-CCORE_URL_API_MAX_RETRIES=5
-CCORE_AUDIO_MAX_RETRIES=5
-```
+| Operation | Attempts | Longest wait between attempts |
+|---|---|---|
+| YouTube | 5 | 60s |
+| URL engines with an API (Firecrawl, Jina, Crawl4AI) | 3 | 30s |
+| Direct page requests (`simple` engine, type detection, Reddit) | 3 | 10s |
+| Remote file download | 3 | 15s |
+| Audio transcription, per segment | 3 | 30s |
+| Summarization | 3 | 30s |
 
 ## File Type Detection
 
