@@ -1,0 +1,14 @@
+docs/usage.md
+  h_b951d72cb60ead 527,529,533,535-542
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e595f75f162cd116670f2b71b06a1ef678e637b",
+  "prompts": {},
+  "humans": {
+    "h_b951d72cb60ead": {
+      "author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
