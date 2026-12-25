@@ -20,8 +20,9 @@ final candidate GO permits `make release`.
 
 Fetch tags after bootstrap. Compare the latest release with the candidate; audit
 all behavior changes and their issue/PR references against the changelog. Record
-the candidate SHA, pre-existing working-tree changes and chosen checks on the
-release PR; logs and scratch files go to a temporary folder outside the repository.
+the candidate SHA, whether the working tree was clean, and the chosen checks on the
+release PR. File listings, logs and scratch files go to a temporary folder outside
+the repository.
 Keep user files, including untracked files, intact.
 
 Run `make test` from the candidate checkout and retain the log/exit status.

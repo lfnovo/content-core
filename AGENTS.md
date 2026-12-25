@@ -16,7 +16,7 @@ uv run pytest -k "youtube"         # one area while you work
 python3 scripts/decisions.py check --base origin/main   # when decisions/ or features.json change
 ```
 
-CI runs the gate on Python 3.10, 3.11 and 3.12, then builds the wheel and exercises the library, the CLI and the MCP server from it (`.github/workflows/package.yml`). Changes to `pyproject.toml`, entry points or package data can fail only there.
+CI runs the gate on Python 3.10, 3.11 and 3.12, then builds the wheel and exercises the library, the CLI and the MCP server from it (`.github/workflows/package.yml`). A mistake in entry points or package data shows only in that last step.
 
 - Do not run `make test-e2e*` or `make test-all` unasked: they call paid APIs or download large models. `TEST_PLAN.md` says what each needs.
 - `make ruff` rewrites files across the repository. Ruff and mypy are not gates; a cleanup is its own PR.

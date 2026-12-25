@@ -14,13 +14,13 @@ What each group of tests proves, what it needs and when to run it. The tests the
 
 | File | Covers | Needs |
 |---|---|---|
-| `test_url_engines.py` | `simple`, Firecrawl, Jina, Crawl4AI and the `auto` fallback | Direct access to the target site; `FIRECRAWL_API_KEY`; a Playwright browser for Crawl4AI |
+| `test_url_engines.py` | `simple`, Firecrawl, Jina, Crawl4AI and the `auto` fallback | Direct access to the target site; `FIRECRAWL_API_KEY`; for Crawl4AI, a local Playwright browser, or `CRAWL4AI_API_URL` (and `CRAWL4AI_API_TOKEN` if the server asks for it) |
 | `test_youtube.py` | A real transcript | An IP that YouTube does not block |
 | `test_remote.py` | A PDF downloaded from arXiv | Network |
 | `test_media.py` | MP3 and MP4 transcription | A key for the configured speech-to-text provider; each run is paid |
 
 ## Reading an e2e failure
 
-- Look at the environment first. `simple`, Crawl4AI and `auto` fetch from your machine, while Jina and Firecrawl fetch from their servers: when only the first group fails, open the target with `curl`.
+- Look at the environment first. `simple` and a local Crawl4AI fetch from your machine, while Jina and Firecrawl fetch from their servers. When only the first two fail, open the target with `curl`. The `auto` test makes Jina fail on purpose, so it ends in Crawl4AI or `simple`.
 - `CCORE_*` variables and `~/.content-core/config.toml` change which provider and model a test uses.
 - A skipped or unrun test is unverified, not passed. Results of a release go on its PR.

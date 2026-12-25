@@ -40,7 +40,7 @@ From the reviews of past PRs:
 - [D-005](decisions/D-005-one-source-of-truth-for-support.md): one source of truth for what is supported.
 - [D-008](decisions/D-008-formats-native-and-light.md): a new core dependency has to be the lightest that does the job; an alternative engine is optional.
 - [D-013](decisions/D-013-python-is-the-complete-surface.md): every new option is evaluated for Python, the CLI and MCP.
-- [D-014](decisions/D-014-url-fetch-guard.md): a user's URL never reaches a link-local or metadata address.
+- [D-014](decisions/D-014-url-fetch-guard.md): a user's URL never reaches a link-local address or AWS's IPv6 metadata address.
 
 Code that already broke a decision before the PR is not the PR's finding. Look for its issue, and open one if there is none.
 

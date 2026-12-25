@@ -14,7 +14,7 @@ MCP server ─┘   (routing)        url/ document/ media/ text.py
 |---|---|
 | Surfaces: `__init__.py`, `cli.py`, `mcp/`, `tools/` | Turning input into one call and a config. No extraction logic ([D-013](decisions/D-013-python-is-the-complete-surface.md)) |
 | `extraction.py` | What kind of source it is and which processor reads it ([D-002](decisions/D-002-one-source-per-call.md), [D-005](decisions/D-005-one-source-of-truth-for-support.md)) |
-| `processors/` | Reading one kind of source, with its own fallback chain ([D-006](decisions/D-006-explicit-choice-is-honoured.md)) |
+| `processors/` | Reading one kind of source. A fallback, where there is one, lives here ([D-006](decisions/D-006-explicit-choice-is-honoured.md)) |
 | `common/` | Error types, retry, the URL guard, input and output models |
 | `config.py` | Every setting and its precedence ([D-009](decisions/D-009-configuration-precedence.md)) |
 | `models.py`, `content/summary/` | Model calls, through Esperanto ([D-011](decisions/D-011-models-through-esperanto.md)) |
@@ -25,7 +25,7 @@ A URL takes one more step. YouTube and Reddit have their own processors; any oth
 
 **Two layers with different contracts.** This is how [D-007](decisions/D-007-raise-or-degrade.md) is met:
 
-- the outer function, `extract_<fmt>_file(file_path, config) -> ExtractionOutput`, is what routing calls. It **raises** on failure and returns `content or ""`;
+- the outer function, `extract_<fmt>_file(file_path, config) -> ExtractionOutput`, is what routing calls. It **raises** on failure; empty content means the source is really empty;
 - the inner function, usually `extract_<fmt>_content(file_path)`, parses. It may skip a failed page, sheet or slide and log it, but a failure of the whole file propagates.
 
 A format read by a single library call may collapse the two. The Office and OpenDocument formats share one outer function, `extract_office`.
@@ -40,7 +40,7 @@ Errors derive from `ContentCoreError` (`common/exceptions.py`); a missing local 
 
 The retry decorators see the error **before** that mapping, because they wrap the inner network call. `is_retryable_exception` decides by type and HTTP status first. An error it does not know is judged by words in its message ("timeout", "503"), so a permanent failure can be retried by accident: check how a new error is classified.
 
-With `auto`, a typed error moves the chain to the next engine, and only the last error reaches the caller. With a named engine it reaches the caller directly.
+With `url_engine="auto"`, a typed error moves the chain to the next engine, and only the last error reaches the caller. A named engine has no such chain, and neither does `document_engine="auto"`: it picks one parser, and that parser's failure is final.
 
 ## Fetching a URL
 
