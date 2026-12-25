@@ -34,8 +34,7 @@ alerts_policy = "Report alerts when accessible. Disabled or inaccessible alerts 
 
 [artifacts.pypi]
 package = "content-core"
-# Existing build entry point. package-gate passes only after ALL the runbook's
-# artifact-gate steps, including clean-room smokes and extras installation.
+# Only the build. The package-gate passes after everything under "Package gate" in the runbook.
 gate = "uv build"
 surfaces = ["library", "cli", "mcp"]
 identity = "sha256"
