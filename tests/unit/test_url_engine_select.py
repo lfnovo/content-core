@@ -170,11 +170,11 @@ async def test_unknown_engine_error_propagates():
     """An unknown engine is rejected before extraction, never swallowed.
 
     Literal validation on the config field makes this unreachable through
-    normal config, so the bad value is assigned directly — mimicking a
-    caller that bypasses the model.
+    normal config, on construction or assignment, so the bad value is set with
+    ``model_copy``, which skips validation — mimicking a caller that bypasses
+    the model.
     """
-    cfg = ContentCoreConfig(url_engine="auto")
-    cfg.url_engine = "jinaa"
+    cfg = ContentCoreConfig().model_copy(update={"url_engine": "jinaa"})
     with pytest.raises(ConfigurationError) as exc:
         await extract_from_url("https://example.com", cfg)
     message = str(exc.value)
