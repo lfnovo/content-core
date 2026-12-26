@@ -1,6 +1,6 @@
 # Decisions and feature map
 
-These files hold Content Core's product principles, each written as a rule that a pull request can cite and a reviewer can check. Code conventions (how code is written here) live in `ARCHITECTURE.md`; the code map lives in `AGENTS.md`.
+These files hold Content Core's product principles, each written as a rule that a pull request can cite and a reviewer can check. Code conventions (how code is written here) and the map of the code live in `ARCHITECTURE.md`.
 
 - each decision is one file, `D-NNN-slug.md`, with links to the decisions it refines;
 - `features.json` (at the repository root) lists what Content Core does, each feature linked to the decisions that govern it and the code where reading starts. It is the only place decisions and features are linked;
@@ -8,7 +8,7 @@ These files hold Content Core's product principles, each written as a rule that 
 
 ## Rules
 
-1. **Immutable once active.** Changing your mind is a new file that lists the old one in `supersedes`; the only edit the old file takes is `status: superseded`.
+1. **Immutable once active.** Changing your mind is a new file that lists the old one in `supersedes`; the only edits the old file takes are `status: superseded` and a declared amendment (below).
 2. **Written in the PR that makes the choice**, together with the `features.json` change.
 3. **Links point back.** A decision links only to decisions that already exist (`refines`, `pairs_with`, `supersedes`).
 4. **Evergreen.** A decision states the problem, the rule and its reasons; public issues may be linked as evidence.
@@ -30,4 +30,12 @@ The PR description has a **Decisions** section:
 - **Contradicts** D-NNN: blocked until the decision changes first, in a file of its own;
 - **New**: a choice no decision covers. A maintainer decides whether to revert it, accept it as a detail, or write a decision.
 
-The format and the `decisions.py` script (`check`, `index`, `impact`) come from the `decisions` skill of [oss-maintainer](https://github.com/lfnovo/oss-maintainer).
+## Checking them
+
+```bash
+python3 scripts/decisions.py check --base origin/main   # format, links, and no edit to an active decision
+python3 scripts/decisions.py index                      # rewrite INDEX.md
+python3 scripts/decisions.py impact extract.url         # what governs a feature, or what a decision reaches
+```
+
+CI runs `check` and `index --check`. To make the wording of an active decision more precise without changing the choice, declare it with an `Amends: D-NNN` line in the commit message. The script is copied from [oss-maintainer](https://github.com/lfnovo/oss-maintainer); do not edit it here.
