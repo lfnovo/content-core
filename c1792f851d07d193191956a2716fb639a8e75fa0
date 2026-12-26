@@ -1,0 +1,25 @@
+.maintainer/release/runbook.md
+  s_409d3e9402a965::t_880edfc11de73e 23-25
+AGENTS.md
+  s_409d3e9402a965::t_12b1328ec71de5 19
+ARCHITECTURE.md
+  s_409d3e9402a965::t_54226709a46f20 17,28,43
+TEST_PLAN.md
+  s_409d3e9402a965::t_de5e1146aca136 17,24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c1792f851d07d193191956a2716fb639a8e75fa0",
+  "prompts": {},
+  "sessions": {
+    "s_409d3e9402a965": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "339a9444-7d19-4b9b-92c8-498391c37fb1",
+        "model": "unknown"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+decisions/INDEX.md
+  s_409d3e9402a965::t_60374911ea8254 5-18
+decisions/README.md
+  s_409d3e9402a965::t_60374911ea8254 11,33-41
+.github/workflows/test.yml
+  s_409d3e9402a965::t_60374911ea8254 41-55
+scripts/decisions.py
+  s_409d3e9402a965::t_60374911ea8254 1-761
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d14318eb51d038b8cdd8beae3778e8b68533352f",
+  "prompts": {},
+  "sessions": {
+    "s_409d3e9402a965": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "339a9444-7d19-4b9b-92c8-498391c37fb1",
+        "model": "unknown"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

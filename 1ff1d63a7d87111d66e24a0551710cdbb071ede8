@@ -1,0 +1,21 @@
+ARCHITECTURE.md
+  s_409d3e9402a965::t_23849c3df04645 26,39
+TEST_PLAN.md
+  s_409d3e9402a965::t_95345681cd8259 3,19,25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1ff1d63a7d87111d66e24a0551710cdbb071ede8",
+  "prompts": {},
+  "sessions": {
+    "s_409d3e9402a965": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "339a9444-7d19-4b9b-92c8-498391c37fb1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

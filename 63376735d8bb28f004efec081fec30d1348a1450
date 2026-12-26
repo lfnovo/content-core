@@ -1,0 +1,45 @@
+.maintainer/triage.md
+  s_409d3e9402a965::t_2a717a97bcb880 1-8
+REVIEW.md
+  s_409d3e9402a965::t_4c1b6b9489533b 1-49
+decisions/README.md
+  s_409d3e9402a965::t_4c1b6b9489533b 3
+.maintainer/README.md
+  s_409d3e9402a965::t_2a717a97bcb880 1,3,5-12,14
+AGENTS.md
+  s_409d3e9402a965::t_4c1b6b9489533b 3,5-8,10,14-16,19,21-22,24-25,27-32,34-35,37,39-42,44
+.maintainer/release/runbook.md
+  s_409d3e9402a965::t_3b494d4f6c2df8 24-25,70,88
+  s_409d3e9402a965::t_2a717a97bcb880 6-9,23
+CONTRIBUTING.md
+  s_409d3e9402a965::t_4c1b6b9489533b 1,3,5,7-8,10-14,16,18,20-25,27,29,31,33-36,38-39,41-45,47,49,51-52,54,56,58
+.maintainer/release/test-matrix.md
+  s_409d3e9402a965::t_2a717a97bcb880 3-5,14
+.maintainer/gotchas.md
+  s_409d3e9402a965::t_2a717a97bcb880 23-25
+.maintainer/profile.toml
+  s_409d3e9402a965::t_2a717a97bcb880 29,50-83
+cubic.yaml
+  s_409d3e9402a965::t_4c1b6b9489533b 1-26
+ARCHITECTURE.md
+  s_409d3e9402a965::t_4c1b6b9489533b 1,3,5,7-11,13-20,22,24,26,28,31,33,35,37,39,41,43,45,47,49,51-60
+  s_409d3e9402a965::t_2a717a97bcb880 29
+TEST_PLAN.md
+  s_409d3e9402a965::t_0d3f5aa56507a0 1,3,5-11,13,15-20,22,24-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "63376735d8bb28f004efec081fec30d1348a1450",
+  "prompts": {},
+  "sessions": {
+    "s_409d3e9402a965": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "339a9444-7d19-4b9b-92c8-498391c37fb1",
+        "model": "unknown"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

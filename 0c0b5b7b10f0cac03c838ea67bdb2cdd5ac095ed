@@ -1,0 +1,111 @@
+.github/PULL_REQUEST_TEMPLATE.md
+  s_5f51207b6bdeb3::t_30903ea511c08b 17-26
+.github/workflows/test.yml
+  s_5f51207b6bdeb3::t_fa6fe0a687b59d 41-55
+.maintainer/README.md
+  s_5f51207b6bdeb3::t_c9a45a70345ce9 1,3,5-12,14
+.maintainer/gotchas.md
+  s_5f51207b6bdeb3::t_37512afc2ff280 1,3-5
+.maintainer/profile.toml
+  s_5f51207b6bdeb3::t_3ef0ac621e7d9f 29,37,49-82
+.maintainer/release/runbook.md
+  s_5f51207b6bdeb3::t_e804a5744d1293 3,5,7,9,11,13,15-19,21,23,25,27,29-33,35,37
+.maintainer/release/test-matrix.md
+  s_5f51207b6bdeb3::t_ce3a995d9c0aa0 1,3,5-19
+.maintainer/triage.md
+  s_5f51207b6bdeb3::t_7ef4c9f218c5cd 1-8
+AGENTS.md
+  s_5f51207b6bdeb3::t_bf05868a10546d 3,5-8,10,14-16,19,21-22,24-25,27-32,34-35,37,39-42,44
+ARCHITECTURE.md
+  s_5f51207b6bdeb3::t_2932a10a390a20 1,3,5,7-11,13-20,22,26,28-29,31,33,35,37,39,41,43,45,47,49,51-60
+CHANGELOG.md
+  s_5f51207b6bdeb3::t_f16c736c9f3264 10-13,18-19
+CONTRIBUTING.md
+  s_5f51207b6bdeb3::t_1732f8fed1f4f2 1,3,5,7-8,10-14,16,18,20-25,27,29,31,33-36,38-39,41-45,47,49,51-52,54,56,58
+REVIEW.md
+  s_5f51207b6bdeb3::t_baabd55a9efa77 1-49
+TEST_PLAN.md
+  s_5f51207b6bdeb3::t_9b5e15d039c9fd 1,3,5-11,13,15-20,22,24-26
+cubic.yaml
+  s_5f51207b6bdeb3::t_723e39134431b5 1-25
+decisions/D-001-extract-and-summarize.md
+  s_5f51207b6bdeb3::t_4b868e59ae2bf3 1-21
+decisions/D-002-one-source-per-call.md
+  s_5f51207b6bdeb3::t_2708206776990e 1-22
+decisions/D-003-async-implementation.md
+  s_5f51207b6bdeb3::t_949e87584c404c 1-21
+decisions/D-004-no-blocking-on-event-loop.md
+  s_5f51207b6bdeb3::t_47358c60e868c2 1-22
+decisions/D-005-one-source-of-truth-for-support.md
+  s_5f51207b6bdeb3::t_63853911d24cad 1-21
+decisions/D-006-explicit-choice-is-honoured.md
+  s_5f51207b6bdeb3::t_2e93033991da85 1-22
+decisions/D-007-raise-or-degrade.md
+  s_5f51207b6bdeb3::t_1e3811e024aa4d 1-22
+decisions/D-008-formats-native-and-light.md
+  s_5f51207b6bdeb3::t_8e32e9c05a5234 1-23
+decisions/D-009-configuration-precedence.md
+  s_5f51207b6bdeb3::t_ba68464e5f4b13 1-20
+decisions/D-010-closed-vocabulary.md
+  s_5f51207b6bdeb3::t_e1d0c0b7dce1cb 1-21
+decisions/D-011-models-through-esperanto.md
+  s_5f51207b6bdeb3::t_3d775e9560e20e 1-21
+decisions/D-012-silent-library.md
+  s_5f51207b6bdeb3::t_ce1922efa08ddf 1-19
+decisions/D-013-python-is-the-complete-surface.md
+  s_5f51207b6bdeb3::t_149202b1c18596 1-21
+decisions/D-014-url-fetch-guard.md
+  s_5f51207b6bdeb3::t_dfc7ea5f4d7ec3 1-23
+decisions/INDEX.md
+  s_5f51207b6bdeb3::t_6ad268479e3bc5 1-18
+decisions/README.md
+  s_5f51207b6bdeb3::t_fde4bce602a4e9 1-41
+docs/processors.md
+  s_5f51207b6bdeb3::t_3b422cd8b3c286 41,177
+docs/usage.md
+  s_5f51207b6bdeb3::t_850bd9f8205041 527,529,533,535-542
+features.json
+  s_5f51207b6bdeb3::t_46a5c4b092256d 1-212
+pyproject.toml
+  s_5f51207b6bdeb3::t_1dc023aab390df 27-31
+scripts/decisions.py
+  s_5f51207b6bdeb3::t_e646823929b818 1-774
+src/content_core/common/exceptions.py
+  s_5f51207b6bdeb3::t_d40e80bdafe1c5 3
+src/content_core/common/messages.py
+  s_5f51207b6bdeb3::t_4876efe3f81962 11
+src/content_core/content/identification/file_detector.py
+  s_5f51207b6bdeb3::t_5072a6e035c14b 297-299,303-305,309-316
+src/content_core/extraction.py
+  s_5f51207b6bdeb3::t_49b3fb346bae07 156
+src/content_core/processors/text.py
+  s_5f51207b6bdeb3::t_ca42de34b6a98b 111-124,134-147
+src/content_core/processors/url/__init__.py
+  s_5f51207b6bdeb3::t_1d68261552db2e 94-97,170-171
+src/content_core/processors/url/jina.py
+  s_5f51207b6bdeb3::t_c8d12353c8d464 2,6,10-33,48-95,103-106,118-131
+tests/unit/test_file_detector.py
+  s_5f51207b6bdeb3::t_b2e65790511953 172-201
+tests/unit/test_text_processing.py
+  s_5f51207b6bdeb3::t_57aef68eae5f60 50-74,106,108-109,111-114
+tests/unit/test_url_engine_select.py
+  s_5f51207b6bdeb3::t_4598843a735ff7 520-672
+uv.lock
+  s_5f51207b6bdeb3::t_c44219beb21baf 959-960,1021-1022,1077-1078,1383,1389,1391,1396,1401,1403,1408,1418-1419,1428,1430,1446,1453-1454,1460,1462,1467,1471-1472,1476-1507,1512,1525,1527,1540,1547-1548,4385-4386,4433-4435,4526-4626,5322-5323,5557-5558,6739-6740
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0c0b5b7b10f0cac03c838ea67bdb2cdd5ac095ed",
+  "prompts": {},
+  "sessions": {
+    "s_5f51207b6bdeb3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e50a3c81-d96e-4c0b-ad79-0de70eef1ebc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
