@@ -1,0 +1,19 @@
+src/content_core/processors/url/__init__.py
+  s_350a8a1d8d7671::t_0babecaccb23f7 176-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aa4d06e68fdfad719f88c7e4ec8b86e5cecdca85",
+  "prompts": {},
+  "sessions": {
+    "s_350a8a1d8d7671": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5504bb6e-bd8b-4baf-a383-cebba0c05013",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
