@@ -23,7 +23,7 @@ A URL takes one more step. YouTube and Reddit have their own processors; any oth
 
 ## Processors
 
-**Two layers with different contracts.** This is what [D-007](decisions/D-007-raise-or-degrade.md) requires; DOCX, XLSX and PPTX do not meet it yet ([#167](https://github.com/lfnovo/content-core/issues/167)):
+**Two layers with different contracts.** This is what [D-007](decisions/D-007-raise-or-degrade.md) requires:
 
 - the outer function, `extract_<fmt>_file(file_path, config) -> ExtractionOutput`, is what routing calls. It **raises** on failure; empty content means the source is really empty;
 - the inner function, usually `extract_<fmt>_content(file_path)`, parses. It may skip a failed page, sheet or slide and log it, but a failure of the whole file propagates.
@@ -36,7 +36,7 @@ A format read by a single library call may collapse the two. The Office and Open
 
 ## Errors and retry
 
-Errors derive from `ContentCoreError` (`common/exceptions.py`); a missing local file is `FileNotFoundError`. A processor maps a library's error to one of them at its edge; Docling and the OpenDocument formats do not yet ([#167](https://github.com/lfnovo/content-core/issues/167)).
+Errors derive from `ContentCoreError` (`common/exceptions.py`); a missing local file is `FileNotFoundError`. A processor maps a library's error to one of them at its edge.
 
 The retry decorators see the error **before** that mapping, because they wrap the inner network call. `is_retryable_exception` decides by type and HTTP status first. An error it does not know is judged by words in its message ("timeout", "503"), so a permanent failure can be retried by accident: check how a new error is classified.
 
