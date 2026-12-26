@@ -476,6 +476,14 @@ class TestUnreadableOfficeFile:
                 config=ContentCoreConfig(document_engine="simple"),
             )
 
+    @pytest.mark.parametrize(
+        "extension, mime", [("docx", DOCX_MIME), ("pptx", PPTX_MIME), ("xlsx", XLSX_MIME)]
+    )
+    async def test_missing_file_reaching_the_extractor(self, tmp_path, config, extension, mime):
+        """python-docx and python-pptx raise an error of their own for one."""
+        with pytest.raises(FileNotFoundError, match=f"missing.{extension}"):
+            await extract_office(str(tmp_path / f"missing.{extension}"), mime, config)
+
     async def test_document_without_text_returns_empty_content(self, tmp_path):
         path = tmp_path / "empty.docx"
         WordDocument().save(str(path))

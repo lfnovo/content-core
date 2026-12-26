@@ -179,6 +179,19 @@ class TestDoclingConversionFailure:
         with pytest.raises(FileOperationError, match="/fake/doc.pdf: broken"):
             await self._extract(mock_converter, RuntimeError("broken"))
 
+    @pytest.mark.parametrize("fmt", ["markdown", "html", "json"])
+    async def test_failed_export_raises_typed_error(
+        self, mock_converter, mock_document, fmt
+    ):
+        getattr(mock_document, f"export_to_{fmt}").side_effect = RuntimeError("broken")
+        with patch(
+            "content_core.processors.document.docling.DocumentConverter",
+            return_value=mock_converter,
+        ), pytest.raises(FileOperationError, match="/fake/doc.pdf: broken"):
+            await extract_docling(
+                "/fake/doc.pdf", ContentCoreConfig(docling_output_format=fmt)
+            )
+
     async def test_missing_file_is_not_wrapped(self, mock_converter):
         with pytest.raises(FileNotFoundError):
             await self._extract(mock_converter, FileNotFoundError("/fake/doc.pdf"))

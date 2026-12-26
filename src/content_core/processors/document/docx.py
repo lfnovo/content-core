@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 from docx import Document  # type: ignore
 from docx.table import Table, _Cell  # type: ignore
@@ -134,9 +135,10 @@ async def extract_docx_content_detailed(file_path):
 
             return "\n\n".join(content)
 
-        except FileNotFoundError:
-            raise
         except Exception as e:
+            # python-docx has an error of its own for a missing path.
+            if not os.path.exists(file_path):
+                raise FileNotFoundError(f"File not found: {file_path}") from e
             raise FileOperationError(
                 f"DOCX extraction failed for {file_path}: {e}"
             ) from e

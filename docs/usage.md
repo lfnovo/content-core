@@ -76,6 +76,21 @@ config = ContentCoreConfig(document_engine="docling", docling_output_format="htm
 result = await content_core.extract_content(file_path="report.pdf", config=config)
 ```
 
+A path that does not exist raises `FileNotFoundError`. An Office or OpenDocument file
+that cannot be read, or a document Docling fails to convert or export, raises
+`FileOperationError`; a document without text returns empty content:
+
+```python
+from content_core import FileOperationError
+
+try:
+    result = await content_core.extract_content(file_path="document.docx")
+except FileNotFoundError:
+    print("No such file")
+except FileOperationError as e:
+    print(f"The file cannot be read: {e}")
+```
+
 ### Audio and Video
 
 ```python

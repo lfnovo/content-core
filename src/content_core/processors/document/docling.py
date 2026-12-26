@@ -127,21 +127,19 @@ async def extract_docling(source: str, config: ContentCoreConfig) -> ExtractionO
     if not source:
         raise ValueError("No input provided for Docling extraction.")
 
+    fmt = config.docling_output_format
     try:
-        result = converter.convert(source)
+        doc = converter.convert(source).document
+        if fmt == "html":
+            output = doc.export_to_html()
+        elif fmt == "json":
+            output = doc.export_to_json()
+        else:
+            output = doc.export_to_markdown()
     except (FileNotFoundError, ImportError):
         raise
     except Exception as e:
         raise FileOperationError(f"Docling extraction failed for {source}: {e}") from e
-    doc = result.document
-
-    fmt = config.docling_output_format
-    if fmt == "html":
-        output = doc.export_to_html()
-    elif fmt == "json":
-        output = doc.export_to_json()
-    else:
-        output = doc.export_to_markdown()
 
     return ExtractionOutput(
         content=output,
