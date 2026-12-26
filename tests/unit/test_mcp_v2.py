@@ -162,6 +162,7 @@ class TestSummarizeContent:
             "Failed to authenticate",
             "Request could not be authenticated",
             "No API keys configured",
+            "InvalidApiKey",
         ],
     )
     async def test_api_key_error_gets_the_hint_and_the_original(self, message):
@@ -182,6 +183,7 @@ class TestSummarizeContent:
             "Certificate signed by unknown authority",
             "Provider error: HTTP 4010",
             "Unknown field: fastapi_key",
+            "Not authorized",
             "",
         ],
     )

@@ -15,10 +15,11 @@ VALID_DOC_ENGINES = frozenset(get_args(DocumentEngine))
 # Esperanto reports a provider failure as a RuntimeError with the provider's
 # message, or "HTTP <status>" when it finds none, and no status attribute. The
 # text is all there is to tell a rejected key from any other failure.
+# "api" must start a word, or a camel-case part of one: InvalidApiKey counts,
+# fastapi_key does not.
 _API_KEY_ERROR = re.compile(
-    r"(?<![a-z])api[ _-]?key|\bauth\b|\bauthenticat(?:e|ed|ion)\b"
-    r"|\bunauthorized\b|\bHTTP 401\b",
-    re.IGNORECASE,
+    r"(?:(?<![A-Za-z])(?i:api)|(?<=[a-z])A(?:pi|PI))[ _-]?(?i:key)"
+    r"|(?i:\bauth\b|\bauthenticat(?:e|ed|ion)\b|\bunauthorized\b|\bHTTP 401\b)"
 )
 
 
