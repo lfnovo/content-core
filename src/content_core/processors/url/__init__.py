@@ -91,6 +91,10 @@ def to_typed_url_error(exc: Exception, url: str, service: str) -> ContentCoreErr
     ``NotFoundError``; any other HTTP error or API failure is
     ``ExternalServiceError``; connection/timeout/DNS is ``NetworkError``; a
     malformed URL is ``InvalidInputError``.
+
+    Jina answers 200 even when the target fails, so this mapping never sees
+    the target's status through it; ``extract_url_jina`` reads that status
+    from Jina's metadata and raises ``NotFoundError`` for 404/410 itself.
     """
     if isinstance(exc, aiohttp.InvalidURL):
         return InvalidInputError(f"Invalid URL {url}: {exc}")
@@ -163,7 +167,8 @@ async def extract_from_url(url: str, config: ContentCoreConfig) -> ExtractionOut
     Raises:
         InvalidInputError: the URL is malformed.
         NetworkError: the page (or engine API) could not be reached.
-        NotFoundError: the page answered 404/410 (``simple`` engine).
+        NotFoundError: the page answered 404/410 (``simple`` engine, or
+            ``jina`` when Jina reports the target's status).
         ExternalServiceError: the engine or site returned an error.
         ConfigurationError: the named engine cannot be used (e.g.
             ``crawl4ai`` not installed), or ``url_engine`` is not a known

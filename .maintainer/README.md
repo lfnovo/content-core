@@ -1,15 +1,14 @@
-# Maintainer workflows
+# .maintainer
 
-This directory configures the oss-maintainer release workflow for Content Core.
-It is not a list of maintainers.
+How this repository is maintained, for the maintainer and for the [oss-maintainer](https://github.com/lfnovo/oss-maintainer) plugin. It is not a list of people. What anyone needs in order to contribute is in the files at the root.
 
-- `profile.toml`: commands, required evidence, delivery and publication policy.
-- `PROFILE.md`: scope and public communication conventions.
-- `release/runbook.md`: release preparation, artifact checks and verification.
-- `release/test-matrix.md`: risk-based checks; instantiate on each candidate.
-- `gotchas.md`: verified limitations and lessons.
-- `state/`: ignored run records, logs and artifact identities.
-- `profile.local.toml`: optional ignored preferences; cannot weaken shared gates.
+| File | Purpose |
+|---|---|
+| `profile.toml` | the choices the plugin reads |
+| `PROFILE.md` | scope, tone, what is never published |
+| `triage.md` | triage rules of this repository |
+| `gotchas.md` | fragile areas, learned from releases |
+| `release/runbook.md` | what a release needs beyond the profile |
+| `release/test-matrix.md` | risks checked at every release |
 
-The canonical commands remain in `AGENTS.md`, `Makefile` and the existing GitHub
-workflows. This profile configures releases only; other capabilities are not onboarded.
+Everything here is committed. Commands live in the `Makefile`, `AGENTS.md` and the GitHub workflows, and are referenced, not copied.

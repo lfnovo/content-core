@@ -7,10 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Removed `pandas`, `jinja2` and `langdetect` from the dependencies; Content Core never imported them (#134). `pandas` no longer comes with a plain install. `jinja2` still arrives through `ai-prompter`, and `pandas` through the `docling` extra. Code that imported them through content-core's install must now declare them itself.
+- Raised the `pillow` floor to `>=13.0.0` on Python 3.11+, the first release with fixes for the advisories published in October and November 2026. Python 3.10 keeps `>=12.3.0`, since Pillow 13 needs 3.11, and remains exposed to those advisories. Content Core does not import Pillow; the floor protects `pdfplumber` and `python-pptx`, which do (#134).
+
 ### Fixed
 - Plain text that quotes HTML tags is no longer converted as HTML (#105): text is treated as HTML only when it starts with a doctype or `<html>`, or contains at least two closed structural elements. If a conversion would drop most of the visible text, or the input has an unclosed `<script>`/`<style>`, the original text is kept and a warning is logged.
 - DOCX extraction keeps tables, as markdown tables in their place in the document, and the text of hyperlinks, written as `[text](url)`. Tables were left out entirely, and a linked phrase disappeared from its paragraph.
 - PPTX extraction keeps the text of grouped shapes, nested groups included, and of slide tables, written as markdown tables. Only shapes with text of their own were read, so both were lost.
+- The Jina engine no longer returns a target's error page as content (#125). `r.jina.ai` answers `200 OK` even when the target site fails and reports the target's status as `Warning: Target URL returned error <code>`; that now raises `NotFoundError` for 404/410 and `ExternalServiceError` otherwise, so `auto` moves on to the next engine and a named `jina` fails cleanly. Jina's metadata lines (`URL Source:`, `Warning:`, `Markdown Content:`...) are also no longer included in the extracted content. Thanks to @mvanhorn for the earlier fix in #127.
+- HWPX files (Hancom Office) are no longer identified as EPUB and extracted as an empty placeholder (#128); they now raise `UnsupportedTypeException`. A ZIP with `META-INF/container.xml` counts as EPUB only when its `mimetype` member says so or is missing or empty.
 
 ## [2.3.0] - 2026-11-07
 

@@ -1,98 +1,58 @@
-# Contributing to Content-Core
+# Contributing to Content Core
 
-Thank you for your interest in contributing to Content-Core! This guide will help you get started with the contribution process.
+How work enters the repository and what a PR needs to leave it. Coding rules, for people and agents alike: [AGENTS.md](AGENTS.md). Map of the code: [ARCHITECTURE.md](ARCHITECTURE.md). When documents disagree, an active [decision](decisions/README.md) wins, then ARCHITECTURE.md.
 
-## Code of Conduct
+Be respectful, and take criticism of the work as criticism of the work. Report a vulnerability [in private](https://github.com/lfnovo/content-core/security/advisories/new), never in an issue.
 
-In the interest of fostering an open and welcoming environment, we expect all contributors to be respectful and considerate of others. By participating in this project, you agree to:
+## Before you start
+<!-- shared: kept current by the oss-maintainer `setup` skill; delete both markers to make this text yours -->
 
-- Be respectful of different viewpoints and experiences
-- Gracefully accept constructive criticism
-- Focus on what is best for the community
-- Show empathy towards other community members
+| You have | Do |
+|---|---|
+| A small bug fix or a docs fix | Open a PR directly |
+| A feature or a change to a public interface | Propose it in a discussion. Once someone will implement it, it becomes an issue; wait for its `ready` label |
+| A question | Open a discussion |
 
-## How Can I Contribute?
+Search open issues **and open PRs** for the same work first. To take an issue, ask for it in a comment and wait to be assigned.
 
-### Reporting Bugs
+An issue is **ready** when it has:
 
-- Ensure the bug was not already reported by searching on GitHub under [Issues](https://github.com/lfnovo/content-core/issues).
-- If you're unable to find an open issue addressing the problem, [open a new one](https://github.com/lfnovo/content-core/issues/new).
-- Include a clear title and description.
-- Add as much relevant information as possible, including:
-  - Steps to reproduce the issue
-  - Expected behavior
-  - Actual behavior
-  - System details (OS, Python version, etc.)
+- a problem anyone can reproduce, or a use case with example code;
+- a settled design. If a question appears later, ask in the issue;
+- acceptance criteria that can be checked one by one;
+- the search that finds every affected place, not only a list of files;
+- links to the external API's docs, when it depends on one.
+<!-- /shared -->
 
-### Suggesting Enhancements
+Ideas go to [Ideas](https://github.com/lfnovo/content-core/discussions/new?category=ideas), questions to [Q&A](https://github.com/lfnovo/content-core/discussions/new?category=q-a), and bugs to the [issue forms](https://github.com/lfnovo/content-core/issues/new/choose).
 
-- Open an issue with the tag "enhancement" to suggest new features or improvements.
-- Clearly describe the enhancement and its benefits.
+## Setup
 
-### Code Contributions
+You need Python 3.10 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
-1. **Fork the Repo**: Fork the project repository to your own GitHub account.
-2. **Clone the Repo**: Clone the forked repository to your local machine.
-3. **Create a Branch**: Create a branch with a descriptive name related to the feature or bug you're working on.
-4. **Make Changes**: Make your changes to the codebase. Ensure your code follows the project's coding style and conventions.
-5. **Test Your Changes**: Make sure your changes pass all tests. Add tests if you're introducing new functionality.
-6. **Commit Your Changes**: Commit your changes with a clear and descriptive commit message.
-7. **Push to Your Fork**: Push your changes to your forked repository.
-8. **Submit a Pull Request**: Create a pull request from your fork to the main project repository. Provide a clear description of your changes and why they are needed.
+```bash
+uv sync --group dev
+make test
+```
 
-### Pull Request Guidelines
+## Before you open the PR
+<!-- shared: kept current by the oss-maintainer `setup` skill; delete both markers to make this text yours -->
 
-- Ensure your PR addresses a single issue or feature.
-- Update documentation if your changes affect it.
-- Reference related issues in your PR description.
-- Be prepared to make changes based on feedback from maintainers.
+- [ ] One subject per PR, with a [conventional](https://www.conventionalcommits.org/) title (`fix:`, `feat:`, `docs:`)
+- [ ] Every acceptance criterion of the issue is done, or the PR says which is not and why
+- [ ] The checks and "done" lists in AGENTS.md pass, and the diff holds up against `REVIEW.md`
+- [ ] `CHANGELOG.md` has an entry under `Unreleased` if a user can notice the change
+- [ ] The description lists the decisions the PR follows, contradicts or adds, or says "none"
 
-## Development Setup
+**Changelog entry.** One or two sentences on what changes for the user and what they must do, with the issue number, in the existing section for its type. Mark it **Breaking** only when working code has to change.
 
-To set up the development environment:
+**CI on a first PR** waits for a maintainer to approve it. If it does not start, comment on the PR.
 
-1. Install Python 3.10 or later.
-2. Install `uv` for package management:
-   ```bash
-   curl -LsSf https://astral.sh/uv/install.sh | sh
-   ```
-3. Clone the repository and navigate to the project directory.
-4. Create a virtual environment and install dependencies:
-   ```bash
-   uv venv
-   uv sync
-   ```
-5. Run tests to ensure everything is set up correctly:
-   ```bash
-   uv run pytest
-   ```
+**Review.** Answer each finding with the commit that fixes it or the reason it does not apply. Bots can be wrong; check before you change code.
+<!-- /shared -->
 
-## Coding Style
+## Maintainers
 
-We follow PEP 8 for Python code. Please ensure your code adheres to these guidelines. Use tools like `flake8` or `pylint` to check your code style.
+Release, labels and triage: [`.maintainer/`](.maintainer/README.md).
 
-## Publishing a release
-
-PyPI publication starts when a GitHub Release is **published**. The Publish workflow
-uses `release: published`, builds and validates the package from the release tag,
-and uploads the same validated wheel and sdist. The tag must match the project
-version, with an optional `v` prefix.
-
-After preparing and validating the version through a PR:
-
-1. Run `make tag` on the validated commit to create and push its version tag.
-2. Create a draft GitHub Release for that existing tag and add the reviewed notes.
-3. After final approval, run `make release` to publish the draft and start PyPI
-   publication, or publish the release in GitHub.
-4. Watch Publish and verify the package from PyPI.
-
-A tag push or draft release alone does not publish to PyPI. Publishing a prerelease
-also triggers the workflow; editing published release notes does not rerun it.
-See [.maintainer/release/runbook.md](.maintainer/release/runbook.md) for the complete
-candidate, artifact and verification checks.
-
-## License
-
-By contributing to Content-Core, you agree that your contributions will be licensed under the [MIT License](LICENSE).
-
-Thank you for contributing to Content-Core and helping make it better!
+Contributions are licensed under the [MIT License](LICENSE).
