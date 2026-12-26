@@ -1,173 +1,60 @@
-# Architecture — Content Core
+# Architecture
 
-Principles accumulated from design sessions. Check here before opening an
-architectural question: many already have an answer here.
+How the pieces fit today, and what a change in one reaches. The reasons are in [`decisions/`](decisions/), one rule per file; an active decision wins over this page. `features.json` maps each feature to its code.
 
-## Routing
+## The path of an extraction
 
-### Single source of truth for routing
+```
+Python API ─┐
+CLI ────────┼─> extraction.py ─> processor ─> ExtractionOutput, or a typed error
+MCP server ─┘   (routing)        url/ document/ media/ text.py
+```
 
-The decision "which MIME type goes to which processor" lives in exactly one
-place: `_route_for_mime()` in `extraction.py`. Every consumer of that
-decision — `_extract_file`, `check_file_support` — calls this function
-instead of reimplementing the table.
+| Layer | Owns |
+|---|---|
+| Surfaces: `__init__.py`, `cli.py`, `mcp/`, `tools/` | Turning input into one call and a config. No extraction logic ([D-013](decisions/D-013-python-is-the-complete-surface.md)) |
+| `extraction.py` | What kind of source it is and which processor reads it ([D-002](decisions/D-002-one-source-per-call.md), [D-005](decisions/D-005-one-source-of-truth-for-support.md)) |
+| `processors/` | Reading one kind of source. A fallback, where there is one, lives here ([D-006](decisions/D-006-explicit-choice-is-honoured.md)) |
+| `common/` | Error types, retry, the URL guard, input and output models |
+| `config.py` | Every setting and its precedence ([D-009](decisions/D-009-configuration-precedence.md)) |
+| `models.py`, `content/summary/` | Model calls, through Esperanto ([D-011](decisions/D-011-models-through-esperanto.md)) |
 
-**Why:** `check_file_support` exists to promise the caller what extraction
-will do. If the two tables diverge, the promise becomes a lie.
-
-**Scope:** Any new format or engine. Adding a branch in `_extract_file`
-without going through `_route_for_mime` is a bug, not a shortcut.
-
-**Origin:** Encoded from the state of the code, 2026-07-20.
-
-### Explicit choice is a requirement; `auto` is a preference
-
-When the user names an engine explicitly, it is honored or the operation
-raises an error. Only `auto` has license to fall back and degrade.
-
-**Why:** The quality difference between engines is the reason the user
-chose one. Silent substitution is indistinguishable from success — the
-worst failure mode.
-
-**Scope:** Any setting that selects an implementation (`url_engine`,
-`document_engine`, future LLM/STT providers).
-
-**Origin:** Issue #50, 2026-07-22.
+A URL takes one more step. YouTube and Reddit have their own processors; any other URL is probed for its type, and a document is downloaded and handled as a file, while a page goes to the URL engine.
 
 ## Processors
 
-### Two-layer contract
+**Two layers with different contracts.** This is what [D-007](decisions/D-007-raise-or-degrade.md) requires; DOCX, XLSX and PPTX do not meet it yet ([#167](https://github.com/lfnovo/content-core/issues/167)):
 
-A processor has two layers with deliberately different contracts:
+- the outer function, `extract_<fmt>_file(file_path, config) -> ExtractionOutput`, is what routing calls. It **raises** on failure; empty content means the source is really empty;
+- the inner function, usually `extract_<fmt>_content(file_path)`, parses. It may skip a failed page, sheet or slide and log it, but a failure of the whole file propagates.
 
-- **Outer layer** (`extract_<fmt>_file(file_path, config) ->
-  ExtractionOutput`) — called by the orchestrator, **raises** an exception
-  on failure.
-- **Inner layer** (`extract_<fmt>_content(file_path) -> str | None`) —
-  library-level parsing; may degrade **per unit** (page, sheet, slide) by
-  logging and skipping the unit, but failure of the **entire** file
-  propagates to the outer layer to type and raise.
+A format read by a single library call may collapse the two. The Office and OpenDocument formats share one outer function, `extract_office`.
 
-Normalization happens at the boundary: `content=content or ""`.
+**Blocking work goes to a thread** ([D-004](decisions/D-004-no-blocking-on-event-loop.md)): synchronous parsing, subprocesses and whole-file reads sit in a closure sent through `run_in_executor`; `asyncio.to_thread` is equivalent.
 
-**Why:** The orchestrator needs to distinguish "I don't know how to
-process this" from "I processed it and it was empty." And, per the
-raise/degrade boundary, "I couldn't parse the file" is total failure — it
-raises, it doesn't turn into an empty string.
+**No contract that nobody enforces.** A `Protocol`, an ABC or a type alias that nothing calls or checks does not merge. An intended shape is described here, in prose: a dead `Processor` protocol once pointed contributors at the wrong contract ([#53](https://github.com/lfnovo/content-core/issues/53)).
 
-**Scope:** Every document processor. Single-library formats (EPUB) may
-collapse the two layers.
+## Errors and retry
 
-**Origin:** Encoded from the state of the code, 2026-07-20; amended by the
-raise/degrade boundary review (issue #52), 2026-07-22.
+Errors derive from `ContentCoreError` (`common/exceptions.py`); a missing local file is `FileNotFoundError`. A processor maps a library's error to one of them at its edge; Docling and the OpenDocument formats do not yet ([#167](https://github.com/lfnovo/content-core/issues/167)).
 
-### Synchronous parsing goes to the executor
+The retry decorators see the error **before** that mapping, because they wrap the inner network call. `is_retryable_exception` decides by type and HTTP status first. An error it does not know is judged by words in its message ("timeout", "503"), so a permanent failure can be retried by accident: check how a new error is classified.
 
-Every synchronous parsing library is wrapped in an `_extract()` closure and
-dispatched via `run_in_executor(None, _extract)`.
+With `url_engine="auto"`, a typed error moves the chain to the next engine, and only the last error reaches the caller. A named engine has no such chain, and neither does `document_engine="auto"`: it picks one parser, and that parser's failure is final.
 
-**Why:** The entire public API is async; synchronous parsing on the event
-loop blocks every concurrent caller.
+## Fetching a URL
 
-**Scope:** Any processor that calls a synchronous third-party library.
+A request Content Core makes to a URL from the user goes through `guarded_session()` and `guarded_request_url()` in `common/http.py`, redirects included ([D-014](decisions/D-014-url-fetch-guard.md)). A plain `aiohttp.ClientSession` is only for a fixed or configured service, such as an engine's API. An engine that fetches the URL itself needs the host checked before the hand-over; [#145](https://github.com/lfnovo/content-core/issues/145) tracks where that is missing.
 
-**Origin:** Encoded from the state of the code, 2026-07-20.
+## What your change reaches
 
-### Code doesn't declare contracts nobody enforces
-
-An aspirational contract lives here, in `ARCHITECTURE.md`, as a principle;
-code only declares contracts that are actually called or checked. A
-`Protocol`/ABC/interface with no implementor and no `isinstance` check is
-documentation pretending to be code — and it drifts into a lie.
-
-**Why:** The dead `Processor` Protocol was born unused in the v2.0 rewrite,
-got "legitimized" by self-referential coverage tests, and pointed agent
-docs at the wrong contract for two release cycles (#53). Prose gets
-reviewed as prose; dead code borrows credibility from the test suite.
-
-**Scope:** Any `Protocol`, ABC, `Callable` alias, or interface. If nothing
-calls it or checks against it, it doesn't merge.
-
-**Origin:** Issue #53, 2026-07-22.
-
-## Errors
-
-### The raise/degrade boundary
-
-**Total** failure raises; degrade only exists **within** the source. Any
-failure to produce the requested content — routing, input, configuration,
-network, parsing — raises a typed exception from `common/exceptions.py`.
-Degradation is legitimate only intra-source: a PDF page that failed, an
-audio chunk, the next engine in the `auto` chain (if **all** fail, it
-raises). `content=""` means a genuinely empty source — never "something
-went wrong."
-
-**Why:** Returning empty when the network went down is hiding an error —
-indistinguishable from an empty page to the caller. The old rationale
-("don't bring down the whole extraction for one dead source") was
-inherited from a batch context; `extract_content` processes one source per
-call, and the per-source try/except belongs to the batch caller.
-
-**Versioning:** Hiding an error is a bug. The fix ships in 2.x, no major —
-decided with 2.0 freshly released and lightly adopted.
-
-**Scope:** Every processor and the orchestrator.
-
-**Origin:** Issue #52 + principle review, 2026-07-22. Supersedes the
-version encoded from the state of the code on 2026-07-20.
-
-## Dependencies
-
-### Formats are core, engines are extras
-
-A library for reading a **file format** (`python-docx`, `openpyxl`,
-`pdfplumber`) goes into `[project.dependencies]`. A library that is an
-**alternative engine** for something already supported (`docling`,
-`crawl4ai`) becomes an optional extra with a guarded import.
-
-**Why:** Format support is the product — a user who installs content-core
-expects `.docx` to work. Engine is a tradeoff choice, and these libraries
-are heavy.
-
-**Scope:** Every new dependency. If it's heavy enough to hurt install
-(ML models, browsers), reconsider even if it is a format.
-
-**Origin:** Encoded from the state of the code, 2026-07-20.
-
-### Missing-dependency error names the command and the escape hatch
-
-An `ImportError` message for an optional dependency carries the exact
-install command **and** how to proceed without it.
-
-**Why:** The user is blocked right now; they need both exits.
-
-**Scope:** Every guarded import.
-
-**Origin:** Encoded from the state of the code, 2026-07-20.
-
-## Configuration
-
-### Precedence
-
-Constructor arguments > env vars (`CCORE_*`) > `~/.content-core/config.toml`
-> defaults.
-
-**Scope:** Every new setting.
-
-**Origin:** Encoded from the state of the code, 2026-07-20.
-
-### Closed vocabulary is validated at the entry point
-
-A config field with a closed set of valid values is declared
-`Literal`/`Enum` on the model and validated at every write entry point
-(constructor, env var, `config set`). Runtime checks remain as
-defense-in-depth, not as primary validation.
-
-**Why:** A typo discovered only at extraction time — or worse, swallowed —
-is indistinguishable from an empty page. Failing at construction gives the
-list of valid values at the moment the user is still configuring.
-
-**Scope:** Every enumerable config field. Does not apply to open values
-(URLs, third-party model names).
-
-**Origin:** Issue #51, 2026-07-22.
+| You change | Also look at |
+|---|---|
+| A document format | File detection (`content/identification/`), `_route_for_mime`, and the separate list of downloadable types in `_extract_url` ([#144](https://github.com/lfnovo/content-core/issues/144)) |
+| One Office or OpenDocument parser | Its siblings: they look alike and inherit nothing. Row and column limits are meant to match |
+| A URL engine | `UrlEngine` in `common/types.py`, the `auto` chain, error mapping, the URL guard, and the engine lists in the CLI help and the MCP tool description |
+| A setting | CLI flag, MCP parameter, `docs/usage.md`, and the README table when it is common. The config file and `CCORE_*` come with the field |
+| An error type | The public exports, the retry classification, and what the CLI and MCP show |
+| Audio | Video, which extracts a track and hands it over |
+| Anything in the CLI, MCP or packaging | `.github/workflows/package.yml`, which runs the built wheel |
+| What an agent can do with the tool | `skills/content-core/SKILL.md`, shipped by the Claude and Codex plugins |

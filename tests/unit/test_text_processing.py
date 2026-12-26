@@ -47,6 +47,31 @@ class TestProcessText:
         assert result.source_type == "text"
         assert result.identified_type == "text/plain"
 
+    async def test_html_conversion_runs_off_the_event_loop(self, config):
+        import threading
+
+        import content_core.processors.text as text_module
+
+        loop_thread = threading.current_thread()
+        seen = []
+        real_md = text_module.md
+
+        def recording_md(*args, **kwargs):
+            seen.append(threading.current_thread())
+            return real_md(*args, **kwargs)
+
+        with patch.object(text_module, "md", side_effect=recording_md):
+            result = await process_text("<h1>Title</h1><p>Body</p>", config)
+
+        assert "Body" in result.content
+        assert seen and seen[0] is not loop_thread
+
+    async def test_html_conversion_failure_keeps_original(self, config):
+        html = "<h1>Title</h1><p>Body</p>"
+        with patch("content_core.processors.text.md", side_effect=RuntimeError("boom")):
+            result = await process_text(html, config)
+        assert result.content == html
+
 
 class TestDetectHtml:
     def test_headings_and_paragraphs_detected(self):
@@ -78,18 +103,15 @@ class TestDetectHtml:
 
 
 class TestExtractTextFile:
-    async def test_reads_file_content(self, config):
+    async def test_reads_file_content(self, config, tmp_path):
         file_content = "This is the file content."
-        with patch(
-            "content_core.processors.text.asyncio.get_event_loop"
-        ) as mock_loop:
-            mock_executor = AsyncMock(return_value=file_content)
-            mock_loop.return_value.run_in_executor = mock_executor
+        path = tmp_path / "file.txt"
+        path.write_text(file_content, encoding="utf-8")
 
-            result = await extract_text_file("/fake/path.txt", config)
-            assert result.content == file_content
-            assert result.source_type == "file"
-            assert result.identified_type == "text/plain"
+        result = await extract_text_file(str(path), config)
+        assert result.content == file_content
+        assert result.source_type == "file"
+        assert result.identified_type == "text/plain"
 
     async def test_nonexistent_file_raises_error(self, config):
         with patch(

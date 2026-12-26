@@ -517,3 +517,156 @@ async def test_named_crawl4ai_markdown_result_object_uses_raw_markdown(crawl4ai_
     with patch.dict("sys.modules", {"crawl4ai": _fake_crawl4ai(ok)}):
         result = await extract_from_url("https://example.com", cfg)
     assert result.content == "# Raw"
+
+
+# ---------------------------------------------------------------------------
+# Jina reports target errors inside an HTTP 200 (#125)
+# ---------------------------------------------------------------------------
+def _jina_body(*, title=None, warning=None, content="Body text."):
+    lines = []
+    if title is not None:
+        lines += [f"Title: {title}", ""]
+    lines += ["URL Source: https://example.com/page", ""]
+    if warning is not None:
+        lines += [f"Warning: {warning}", ""]
+    lines += ["Markdown Content:", content]
+    return "\n".join(lines)
+
+
+def _patch_jina_fetch(body: str):
+    return patch(
+        "content_core.processors.url.jina._fetch_url_jina",
+        new_callable=AsyncMock,
+        return_value=body,
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "warning, expected",
+    [
+        ("Target URL returned error 403: Forbidden", ExternalServiceError),
+        ("Target URL returned error 404: Not Found", NotFoundError),
+        ("Target URL returned error 410: Gone", NotFoundError),
+        ("Target URL returned error 500: Internal Server Error", ExternalServiceError),
+    ],
+)
+async def test_jina_target_error_in_200_raises(warning, expected):
+    cfg = ContentCoreConfig(url_engine="jina")
+    body = _jina_body(
+        warning=warning,
+        content="You've been blocked by network security.",
+    )
+    with _patch_jina_fetch(body):
+        with pytest.raises(expected) as exc:
+            await extract_from_url("https://example.com/page", cfg)
+    status = warning.split()[4].rstrip(":")
+    assert status in str(exc.value)
+
+
+@pytest.mark.asyncio
+async def test_auto_falls_through_jina_target_error(no_firecrawl_key):
+    cfg = ContentCoreConfig(url_engine="auto")
+    body = _jina_body(
+        warning="Target URL returned error 403: Forbidden",
+        content="You've been blocked by network security.",
+    )
+    with _patch_jina_fetch(body), patch(
+        "content_core.processors.url.extract_url_crawl4ai",
+        new_callable=AsyncMock,
+        side_effect=ConfigurationError("crawl4ai not installed"),
+    ), patch(
+        "content_core.processors.url.extract_url_bs4",
+        new_callable=AsyncMock,
+        return_value={"title": "T", "content": "from simple"},
+    ):
+        result = await extract_from_url("https://example.com/page", cfg)
+    assert result.content == "from simple"
+
+
+@pytest.mark.asyncio
+async def test_jina_valid_response_separates_metadata_from_content():
+    cfg = ContentCoreConfig(url_engine="jina")
+    body = _jina_body(title="Real Page", content="# Heading\n\nParagraph.")
+    with _patch_jina_fetch(body):
+        result = await extract_from_url("https://example.com/page", cfg)
+    assert result.title == "Real Page"
+    assert result.content == "# Heading\n\nParagraph."
+    assert "URL Source:" not in result.content
+    assert "Markdown Content:" not in result.content
+
+
+@pytest.mark.asyncio
+async def test_jina_non_error_warning_is_not_a_failure():
+    cfg = ContentCoreConfig(url_engine="jina")
+    body = _jina_body(
+        title="Cached",
+        warning="This is a cached snapshot of the original page",
+        content="Page text.",
+    )
+    with _patch_jina_fetch(body):
+        result = await extract_from_url("https://example.com/page", cfg)
+    assert result.content == "Page text."
+    assert "Warning:" not in result.content
+
+
+@pytest.mark.asyncio
+async def test_jina_warning_text_inside_page_content_is_kept():
+    cfg = ContentCoreConfig(url_engine="jina")
+    page = (
+        "How to debug Jina:\n\n"
+        "Warning: Target URL returned error 403: Forbidden\n\n"
+        "means the target blocked the request."
+    )
+    body = _jina_body(title="Debugging guide", content=page)
+    with _patch_jina_fetch(body):
+        result = await extract_from_url("https://example.com/page", cfg)
+    assert result.title == "Debugging guide"
+    assert result.content == page
+
+
+@pytest.mark.asyncio
+async def test_jina_title_only_format_without_marker():
+    """The older Title-then-content shape still parses as before."""
+    cfg = ContentCoreConfig(url_engine="jina")
+    with _patch_jina_fetch("Title: Old Shape\nLine one.\nLine two."):
+        result = await extract_from_url("https://example.com/page", cfg)
+    assert result.title == "Old Shape"
+    assert result.content == "Line one.\nLine two."
+
+
+@pytest.mark.asyncio
+async def test_jina_plain_text_without_metadata_is_content():
+    cfg = ContentCoreConfig(url_engine="jina")
+    text = "Just text.\nWarning: Target URL returned error 403: Forbidden"
+    with _patch_jina_fetch(text):
+        result = await extract_from_url("https://example.com/page", cfg)
+    assert result.title == ""
+    assert result.content == text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "body_after_title",
+    [
+        "Warning: Target URL returned error 403: Forbidden\nmeans the target blocked you.",
+        "URL Source: is how Jina labels the origin.",
+    ],
+)
+async def test_jina_markerless_title_keeps_metadata_like_body(body_after_title):
+    """Without a content marker, only the leading Title line is metadata."""
+    cfg = ContentCoreConfig(url_engine="jina")
+    with _patch_jina_fetch(f"Title: Guide\n{body_after_title}"):
+        result = await extract_from_url("https://example.com/page", cfg)
+    assert result.title == "Guide"
+    assert result.content == body_after_title
+
+
+@pytest.mark.asyncio
+async def test_jina_metadata_without_title_strips_content():
+    cfg = ContentCoreConfig(url_engine="jina")
+    body = "URL Source: https://example.com/page\n\nMarkdown Content:\n\n  Page text.  \n\n"
+    with _patch_jina_fetch(body):
+        result = await extract_from_url("https://example.com/page", cfg)
+    assert result.title == ""
+    assert result.content == "Page text."

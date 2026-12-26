@@ -38,5 +38,20 @@ jobs:
     - name: Run unit and integration tests
       run: uv run pytest tests/unit tests/integration -v --tb=short
 
+  decisions:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0  # --base compares against the target branch
+
+    - name: Decision records and feature map are valid
+      env:
+        BASE_REF: ${{ github.base_ref }}  # empty on a push to main
+      run: python3 scripts/decisions.py check ${BASE_REF:+--base "origin/$BASE_REF"}
+
+    - name: Decision index is current
+      run: python3 scripts/decisions.py index --check
+
   package:
     uses: ./.github/workflows/package.yml
