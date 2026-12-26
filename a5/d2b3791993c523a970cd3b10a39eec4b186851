@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_334d2ce2985c82::t_67fc2f8c10c2a3 21
+src/content_core/mcp/server.py
+  s_334d2ce2985c82::t_3d6888661fcd1e 2,15-22,123,128-129
+tests/unit/test_mcp_v2.py
+  s_334d2ce2985c82::t_8c693eb9ecc75e 4,128-130,152-239
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a5d2b3791993c523a970cd3b10a39eec4b186851",
+  "prompts": {},
+  "sessions": {
+    "s_334d2ce2985c82": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5325f7c6-5312-4506-b6bc-65e75b21ae01",
+        "model": "unknown"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
