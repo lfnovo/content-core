@@ -266,3 +266,42 @@ class TestEngineVocabulary:
     @pytest.mark.parametrize("value", ["auto", "simple", "docling"])
     def test_valid_document_engines_accepted(self, value):
         assert ContentCoreConfig(document_engine=value).document_engine == value
+
+
+class TestAssignment:
+    """Assigning a value is validated like passing it to the constructor (#147)."""
+
+    @pytest.mark.parametrize(
+        "field, valid_values",
+        [
+            ("url_engine", ("auto", "simple", "firecrawl", "jina", "crawl4ai")),
+            ("document_engine", ("auto", "simple", "docling")),
+            ("docling_vision_token_param", ("max_completion_tokens", "max_tokens")),
+        ],
+    )
+    def test_invalid_choice_raises_and_keeps_the_value(self, field, valid_values):
+        cfg = ContentCoreConfig()
+        before = getattr(cfg, field)
+        with pytest.raises(ValidationError) as exc:
+            setattr(cfg, field, "typo")
+        for valid in valid_values:
+            assert f"'{valid}'" in str(exc.value)
+        assert getattr(cfg, field) == before
+
+    @pytest.mark.parametrize("value", [11, "many"])
+    def test_invalid_number_raises_and_keeps_the_value(self, value):
+        """Out of range, or not convertible to a number."""
+        cfg = ContentCoreConfig()
+        before = cfg.audio_concurrency
+        with pytest.raises(ValidationError):
+            cfg.audio_concurrency = value
+        assert cfg.audio_concurrency == before
+
+    def test_valid_assignment_beats_env_and_keeps_other_fields(self, monkeypatch):
+        """Validating an assignment must not reload the environment."""
+        monkeypatch.setenv("CCORE_URL_ENGINE", "jina")
+        cfg = ContentCoreConfig(llm_model="custom")
+        monkeypatch.setenv("CCORE_LLM_MODEL", "from-env")
+        cfg.url_engine = "firecrawl"
+        assert cfg.url_engine == "firecrawl"
+        assert cfg.llm_model == "custom"
