@@ -2,9 +2,11 @@
 Docling-based document extraction processor.
 """
 
+import json
 from typing import Optional
 from urllib.parse import urlsplit
 
+from content_core.common.exceptions import ConfigurationError, FileOperationError
 from content_core.config import ContentCoreConfig
 from content_core.common.messages import DOCLING_MISSING_MESSAGE
 from content_core.common.state import ExtractionOutput
@@ -126,16 +128,23 @@ async def extract_docling(source: str, config: ContentCoreConfig) -> ExtractionO
     if not source:
         raise ValueError("No input provided for Docling extraction.")
 
-    result = converter.convert(source)
-    doc = result.document
-
     fmt = config.docling_output_format
-    if fmt == "html":
-        output = doc.export_to_html()
-    elif fmt == "json":
-        output = doc.export_to_json()
-    else:
-        output = doc.export_to_markdown()
+    try:
+        doc = converter.convert(source).document
+        if fmt == "html":
+            output = doc.export_to_html()
+        elif fmt == "json":
+            output = json.dumps(doc.export_to_dict(), ensure_ascii=False)
+        else:
+            output = doc.export_to_markdown()
+    except FileNotFoundError:
+        raise
+    except ImportError as e:
+        # Docling is installed, but a package it needs for this format is not
+        # (OpenDocument needs odfdo). The message names it.
+        raise ConfigurationError(str(e)) from e
+    except Exception as e:
+        raise FileOperationError(f"Docling extraction failed for {source}: {e}") from e
 
     return ExtractionOutput(
         content=output,

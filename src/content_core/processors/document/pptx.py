@@ -1,8 +1,10 @@
 import asyncio
+import os
 
 from pptx import Presentation  # type: ignore
 from pptx.enum.shapes import MSO_SHAPE_TYPE  # type: ignore
 
+from content_core.common.exceptions import FileOperationError
 from content_core.logging import logger
 
 
@@ -62,8 +64,12 @@ async def extract_pptx_content(file_path):
             return "\n\n".join(content)
 
         except Exception as e:
-            logger.error(f"Failed to extract PPTX content: {e}")
-            return None
+            # python-pptx has an error of its own for a missing path.
+            if not os.path.exists(file_path):
+                raise FileNotFoundError(f"File not found: {file_path}") from e
+            raise FileOperationError(
+                f"PPTX extraction failed for {file_path}: {e}"
+            ) from e
 
     return await asyncio.get_event_loop().run_in_executor(None, _extract)
 

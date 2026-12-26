@@ -78,7 +78,8 @@ async def extract_content(
             STT provider, YouTube blocking every transcript path), including
             auth and rate-limit responses.
         FileOperationError: a routed file exists but could not be parsed or
-            processed (corrupted PDF/EPUB, ffmpeg/ffprobe failure).
+            processed (corrupted PDF/EPUB/Office file, failed Docling
+            conversion or export, ffmpeg/ffprobe failure).
         FileNotFoundError: ``file_path`` does not exist.
 
         Every typed failure derives from ``ContentCoreError``, so a caller

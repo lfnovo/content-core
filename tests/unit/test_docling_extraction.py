@@ -1,9 +1,11 @@
 """Unit tests for content_core.processors.document.docling."""
 
+import json
 from unittest.mock import MagicMock, patch
 
 import pytest
 
+from content_core.common.exceptions import ConfigurationError, FileOperationError
 from content_core.config import ContentCoreConfig
 from content_core.processors.document.docling import extract_docling
 
@@ -13,7 +15,6 @@ def mock_document():
     doc = MagicMock()
     doc.export_to_markdown.return_value = "# Markdown Content\n\nSome text"
     doc.export_to_html.return_value = "<h1>HTML Content</h1><p>Some text</p>"
-    doc.export_to_json.return_value = '{"content": "JSON Content"}'
     return doc
 
 
@@ -49,13 +50,19 @@ class TestExtractDocling:
             assert result.metadata["docling_format"] == "html"
 
     async def test_json_output(self, mock_converter):
+        """On a real DoclingDocument: a mock accepts any export method."""
+        docling_document = pytest.importorskip("docling_core.types.doc.document")
+        doc = docling_document.DoclingDocument(name="doc")
+        doc.add_text(label=docling_document.DocItemLabel.TEXT, text="Grüße, 世界")
+        mock_converter.convert.return_value.document = doc
         config = ContentCoreConfig(docling_output_format="json")
         with patch(
             "content_core.processors.document.docling.DocumentConverter",
             return_value=mock_converter,
         ):
             result = await extract_docling("/fake/doc.pdf", config)
-            assert "JSON Content" in result.content
+            assert json.loads(result.content) == doc.export_to_dict()
+            assert "Grüße, 世界" in result.content
             assert result.metadata["docling_format"] == "json"
 
     async def test_default_format_is_markdown(self, mock_converter):
@@ -163,3 +170,40 @@ class TestExtractDocling:
             assert pipeline_call_kwargs["do_formula_enrichment"] == config.docling_formulas
             assert pipeline_call_kwargs["do_picture_description"] is True
             assert pipeline_call_kwargs["do_chart_extraction"] is True
+
+
+class TestDoclingConversionFailure:
+    async def _extract(self, mock_converter, error):
+        mock_converter.convert.side_effect = error
+        with patch(
+            "content_core.processors.document.docling.DocumentConverter",
+            return_value=mock_converter,
+        ):
+            await extract_docling("/fake/doc.pdf", ContentCoreConfig())
+
+    async def test_failed_conversion_raises_typed_error(self, mock_converter):
+        with pytest.raises(FileOperationError, match="/fake/doc.pdf: broken"):
+            await self._extract(mock_converter, RuntimeError("broken"))
+
+    async def test_missing_optional_package_raises_configuration_error(self, mock_converter):
+        """Docling needs odfdo for OpenDocument files, and says so when converting."""
+        message = "The 'odfdo' package is required to process OpenDocument files"
+        with pytest.raises(ConfigurationError, match=message):
+            await self._extract(mock_converter, ImportError(message))
+
+    @pytest.mark.parametrize("fmt", ["markdown", "html", "dict"])
+    async def test_failed_export_raises_typed_error(
+        self, mock_converter, mock_document, fmt
+    ):
+        getattr(mock_document, f"export_to_{fmt}").side_effect = RuntimeError("broken")
+        with patch(
+            "content_core.processors.document.docling.DocumentConverter",
+            return_value=mock_converter,
+        ), pytest.raises(FileOperationError, match="/fake/doc.pdf: broken"):
+            await extract_docling(
+                "/fake/doc.pdf", ContentCoreConfig(docling_output_format="json" if fmt == "dict" else fmt)
+            )
+
+    async def test_missing_file_is_not_wrapped(self, mock_converter):
+        with pytest.raises(FileNotFoundError):
+            await self._extract(mock_converter, FileNotFoundError("/fake/doc.pdf"))

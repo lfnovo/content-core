@@ -5,6 +5,7 @@ from odf import teletype  # type: ignore
 from odf.namespaces import DRAWNS, PRESENTATIONNS, TABLENS, TEXTNS  # type: ignore
 from odf.opendocument import load  # type: ignore
 
+from content_core.common.exceptions import FileOperationError
 from content_core.logging import logger
 
 ODT_MIME = "application/vnd.oasis.opendocument.text"
@@ -153,6 +154,18 @@ def _odt_blocks(node):
             yield from _odt_blocks(child)
 
 
+async def _run_extraction(kind, file_path, extract):
+    """Run ``extract`` in a thread; a file it cannot read raises a typed error."""
+    try:
+        return await asyncio.get_event_loop().run_in_executor(None, extract)
+    except FileNotFoundError:
+        raise
+    except Exception as e:
+        raise FileOperationError(
+            f"{kind} extraction failed for {file_path}: {e}"
+        ) from e
+
+
 async def extract_odt_content(file_path):
     """Extract content from an ODT file as markdown."""
 
@@ -160,7 +173,7 @@ async def extract_odt_content(file_path):
         doc = load(file_path)
         return "\n\n".join(_odt_blocks(doc.text))
 
-    return await asyncio.get_event_loop().run_in_executor(None, _extract)
+    return await _run_extraction("ODT", file_path, _extract)
 
 
 async def extract_ods_content(file_path):
@@ -186,7 +199,7 @@ async def extract_ods_content(file_path):
                 content.append(table)
         return "\n\n".join(content)
 
-    return await asyncio.get_event_loop().run_in_executor(None, _extract)
+    return await _run_extraction("ODS", file_path, _extract)
 
 
 async def extract_odp_content(file_path):
@@ -215,4 +228,4 @@ async def extract_odp_content(file_path):
             content.extend(frames)
         return "\n\n".join(content)
 
-    return await asyncio.get_event_loop().run_in_executor(None, _extract)
+    return await _run_extraction("ODP", file_path, _extract)
