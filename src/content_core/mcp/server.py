@@ -1,4 +1,5 @@
 """Content Core MCP Server — extract and summarize content."""
+import re
 from importlib.metadata import PackageNotFoundError, version
 from typing import get_args
 
@@ -10,6 +11,14 @@ from content_core.logging import configure_logging
 
 VALID_URL_ENGINES = frozenset(get_args(UrlEngine))
 VALID_DOC_ENGINES = frozenset(get_args(DocumentEngine))
+
+# Esperanto reports a provider failure as a RuntimeError with the provider's
+# message, or "HTTP <status>" when it finds none, and no status attribute. The
+# text is all there is to tell a rejected key from any other failure.
+_API_KEY_ERROR = re.compile(
+    r"api[ _-]?key|\bauth\b|\bauthentication\b|\bunauthorized\b|\bHTTP 401\b",
+    re.IGNORECASE,
+)
 
 
 def _package_version() -> str:
@@ -111,13 +120,13 @@ async def summarize_content(
         result = await summarize(content, context)
         return result or ""
     except Exception as e:
-        error_msg = str(e).lower()
-        if "api key" in error_msg or "authentication" in error_msg or "auth" in error_msg or "api_key" in error_msg or "unauthorized" in error_msg:
+        if _API_KEY_ERROR.search(str(e)):
             logger.error(f"Summarization failed — missing or invalid API key: {e}")
             return (
                 "Error: Summarization requires a valid LLM API key (e.g., OPENAI_API_KEY). "
                 "The extract_content tool does not require an API key for most sources. "
-                "Consider using extract_content instead if you only need the raw content."
+                "Consider using extract_content instead if you only need the raw content. "
+                f"Original error: {e}"
             )
         logger.error(f"Summarization failed: {e}")
         return f"Error: {e}"
