@@ -1,0 +1,21 @@
+src/content_core/mcp/server.py
+  s_334d2ce2985c82::t_0c95fa0dd38c39 18-19,21-22
+tests/unit/test_mcp_v2.py
+  s_334d2ce2985c82::t_e65e07c318927b 165,186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "67c204c79a42e15b9b73ba2bbf8d60fea93f5571",
+  "prompts": {},
+  "sessions": {
+    "s_334d2ce2985c82": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5325f7c6-5312-4506-b6bc-65e75b21ae01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
