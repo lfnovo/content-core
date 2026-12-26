@@ -16,7 +16,8 @@ VALID_DOC_ENGINES = frozenset(get_args(DocumentEngine))
 # message, or "HTTP <status>" when it finds none, and no status attribute. The
 # text is all there is to tell a rejected key from any other failure.
 _API_KEY_ERROR = re.compile(
-    r"api[ _-]?key|\bauth\b|\bauthentication\b|\bunauthorized\b|\bHTTP 401\b",
+    r"(?<![a-z])api[ _-]?key|\bauth\b|\bauthenticat(?:e|ed|ion)\b"
+    r"|\bunauthorized\b|\bHTTP 401\b",
     re.IGNORECASE,
 )
 
