@@ -1,4 +1,5 @@
 """E2E tests for Docling extraction — require docling installed and may download large models."""
+import os
 import sys
 from pathlib import Path
 
@@ -71,8 +72,19 @@ def scanned_pdf_file(tmp_path):
     return str(path)
 
 
+@pytest.fixture
+def default_config(tmp_path, monkeypatch):
+    """Ignore the developer's CCORE_* variables and config file."""
+    for var in list(os.environ):
+        if var.startswith("CCORE_"):
+            monkeypatch.delenv(var)
+    monkeypatch.setattr("content_core.config.CONFIG_FILE", tmp_path / "config.toml")
+
+
 @pytest.mark.asyncio
-async def test_docling_reads_scanned_pdf_with_rapidocr(scanned_pdf_file, monkeypatch):
+async def test_docling_reads_scanned_pdf_with_rapidocr(
+    scanned_pdf_file, default_config, monkeypatch
+):
     """OCR works with the installed Docling and RapidOCR versions.
 
     When the two are incompatible, Docling only logs "No OCR engine found" and
@@ -80,7 +92,7 @@ async def test_docling_reads_scanned_pdf_with_rapidocr(scanned_pdf_file, monkeyp
     """
     # On macOS Docling prefers the system OCR; hide it so RapidOCR runs there too.
     monkeypatch.setitem(sys.modules, "ocrmac", None)
-    config = ContentCoreConfig(document_engine="docling")
+    config = ContentCoreConfig(document_engine="docling", docling_ocr=True)
     result = await extract_content(file_path=scanned_pdf_file, config=config)
 
     assert "warehouse" in result.content
