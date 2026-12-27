@@ -304,6 +304,21 @@ class TestOdsContent:
         assert "Bad" not in content
         assert content == "# Sheet: Good\n\n| y |\n| --- |"
 
+    async def test_raises_when_every_sheet_fails(self):
+        doc = OpenDocumentSpreadsheet()
+        doc.spreadsheet.addElement(_table("One", _row("x")))
+        doc.spreadsheet.addElement(_table("Two", _row("y")))
+
+        with patch(LOAD, return_value=doc), patch(
+            "content_core.processors.document.odf._table_to_markdown",
+            side_effect=RuntimeError("corrupt sheet"),
+        ), pytest.raises(FileOperationError, match="no sheet could be read"):
+            await extract_ods_content("/fake/data.ods")
+
+    async def test_no_sheets_returns_empty_content(self):
+        with patch(LOAD, return_value=OpenDocumentSpreadsheet()):
+            assert await extract_ods_content("/fake/data.ods") == ""
+
 
 class TestOdpContent:
     async def test_one_block_per_slide(self):
@@ -339,6 +354,17 @@ class TestOdpContent:
             content = await extract_odp_content("/fake/deck.odp")
 
         assert content == "# Slide 2\n\nFine"
+
+    async def test_raises_when_every_slide_fails(self):
+        doc = OpenDocumentPresentation()
+        doc.presentation.addElement(_slide("One"))
+        doc.presentation.addElement(_slide("Two"))
+
+        with patch(LOAD, return_value=doc), patch(
+            "content_core.processors.document.odf._paragraphs_of",
+            side_effect=RuntimeError("corrupt slide"),
+        ), pytest.raises(FileOperationError, match="no slide could be read"):
+            await extract_odp_content("/fake/deck.odp")
 
 
 # ---------------------------------------------------------------------------

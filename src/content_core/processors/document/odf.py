@@ -185,6 +185,7 @@ async def extract_ods_content(file_path):
     def _extract():
         doc = load(file_path)
         content = []
+        error = None
         for sheet in _elements(doc.spreadsheet):
             if sheet.qname != _TABLE:
                 continue
@@ -193,10 +194,13 @@ async def extract_ods_content(file_path):
                 table = _table_to_markdown(sheet)
             except Exception as e:
                 logger.warning(f"Skipping ODS sheet {name!r}: {e}")
+                error = e
                 continue
             content.append(f"# Sheet: {name}")
             if table:
                 content.append(table)
+        if error and not content:
+            raise ValueError(f"no sheet could be read: {error}") from error
         return "\n\n".join(content)
 
     return await _run_extraction("ODS", file_path, _extract)
@@ -211,6 +215,7 @@ async def extract_odp_content(file_path):
     def _extract():
         doc = load(file_path)
         content = []
+        error = None
         slides = [el for el in _elements(doc.presentation) if el.qname == _DRAW_PAGE]
         for slide_number, slide in enumerate(slides, 1):
             try:
@@ -223,9 +228,12 @@ async def extract_odp_content(file_path):
                         frames.append(text)
             except Exception as e:
                 logger.warning(f"Skipping ODP slide {slide_number}: {e}")
+                error = e
                 continue
             content.append(f"# Slide {slide_number}")
             content.extend(frames)
+        if error and not content:
+            raise ValueError(f"no slide could be read: {error}") from error
         return "\n\n".join(content)
 
     return await _run_extraction("ODP", file_path, _extract)
