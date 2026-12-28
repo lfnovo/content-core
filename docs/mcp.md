@@ -218,7 +218,8 @@ def read_messages():
 
 
 # Reads until the server exits, so a large reply never fills the pipe
-threading.Thread(target=read_messages, daemon=True).start()
+reader = threading.Thread(target=read_messages, daemon=True)
+reader.start()
 
 # ... send MCP messages to server.stdin ...
 
@@ -235,6 +236,9 @@ except subprocess.TimeoutExpired:
         except subprocess.TimeoutExpired:
             os.killpg(server.pid, signal.SIGKILL)
     server.wait()
+
+# Let the reader finish the last messages
+reader.join(timeout=5)
 ```
 
 Run the server from a stable working directory, not from a temporary one that you delete afterwards, and pass absolute paths in `file_path`. This matters most on Windows, where a directory cannot be deleted while a running process uses it as its working directory. The installed `content-core.exe` is a launcher that runs Python in a child process, so terminating only the launcher may leave that directory in use for a while.
