@@ -83,6 +83,21 @@ async def test_youtube_music_url_calls_extract_youtube():
         assert result is expected
 
 
+@pytest.mark.asyncio
+async def test_youtube_music_url_without_video_raises():
+    with patch(
+        "content_core.extraction.extract_from_url",
+        new_callable=AsyncMock,
+        return_value=_make_output(source_type="url", identified_type="article"),
+    ) as mock_url:
+        with pytest.raises(InvalidInputError, match="video ID"):
+            await extract_content(
+                url="https://music.youtube.com/playlist?list=PLabcdefghijklmnop",
+                config=ContentCoreConfig(youtube_cookies_file=None),
+            )
+        mock_url.assert_not_awaited()
+
+
 # ---------------------------------------------------------------------------
 # 2b. Reddit URL -> extract_reddit
 # ---------------------------------------------------------------------------
