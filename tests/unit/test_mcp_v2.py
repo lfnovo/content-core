@@ -1,4 +1,5 @@
 """Tests for the MCP server v2."""
+import os
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -14,6 +15,15 @@ from content_core.mcp.server import summarize_content as _summarize_tool
 # In fastmcp 2.x, it returned a FunctionTool wrapper with a .fn attribute
 extract_content_fn = getattr(_extract_tool, "fn", _extract_tool)
 summarize_content_fn = getattr(_summarize_tool, "fn", _summarize_tool)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_settings(monkeypatch, tmp_path):
+    """Keep the developer's CCORE_* variables and config file out of the tests."""
+    for key in list(os.environ):
+        if key.startswith("CCORE_"):
+            monkeypatch.delenv(key)
+    monkeypatch.setattr("content_core.config.CONFIG_FILE", tmp_path / "config.toml")
 
 
 class TestExtractContent:
@@ -327,7 +337,7 @@ class TestToolCallErrorFlag:
         assert "'firecrawl'" in result.content[0].text
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("summary", [None, ""])
+    @pytest.mark.parametrize("summary", [None, "", " \n "])
     async def test_summary_without_a_result_is_flagged(self, summary):
         _, arguments, backend = SUMMARIZE
         with patch(backend, new_callable=AsyncMock, return_value=summary):

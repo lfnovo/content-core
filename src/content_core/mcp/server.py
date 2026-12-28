@@ -131,7 +131,7 @@ async def summarize_content(
             ) from e
         logger.error(f"Summarization failed: {e}")
         raise ToolError(str(e) or type(e).__name__) from e
-    if not result:
+    if not result or not result.strip():
         logger.error("Summarization returned no result")
         raise ToolError("Summarization returned no result")
     return result
