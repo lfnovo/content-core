@@ -515,3 +515,93 @@ class TestFetchBestTranscriptErrors:
 
         with pytest.raises(NoTranscriptFound):
             await _fetch_best_transcript.__wrapped__("vid", ["en"], api)
+
+
+class TestRegionalLanguages:
+    """A language also matches its regional tracks when it has no track itself."""
+
+    # (tracks in YouTube's order, requested languages, expected track)
+    CASES = [
+        pytest.param(["ar", "pt-BR", "pt-PT"], ["pt"], "pt-BR", id="regional"),
+        pytest.param(["ar", "a.pt-BR"], ["pt"], "a.pt-BR", id="regional-generated"),
+        pytest.param(["ar", "zh-Hans"], ["zh"], "zh-Hans", id="script"),
+        pytest.param(["ar", "en", "pt-BR"], ["pt", "en"], "pt-BR", id="order-kept"),
+        pytest.param(["a.pt-BR", "pt-PT"], ["pt"], "pt-PT", id="manual-regional-first"),
+        pytest.param(["pt-BR", "pt"], ["pt"], "pt", id="exact-wins"),
+        pytest.param(["pt-BR", "a.pt"], ["pt"], "a.pt", id="exact-generated-wins"),
+        pytest.param(["pt-BR", "pt-PT"], ["pt-PT"], "pt-PT", id="exact-region"),
+        pytest.param(["fil", "en"], ["fi", "en"], "en", id="not-a-prefix-match"),
+        pytest.param(
+            ["a.en", "es-419"],
+            ["en", "es", "pt"],
+            "a.en",
+            id="earlier-exact-generated-wins",
+        ),
+        pytest.param(
+            ["es", "en-GB"],
+            ["en", "es", "pt"],
+            "en-GB",
+            id="earlier-regional-before-later-exact",
+        ),
+    ]
+
+    @staticmethod
+    def _tracks(codes):
+        return [
+            {
+                "baseUrl": f"https://example.invalid/{code}",
+                "vssId": code if code.startswith("a.") else f".{code}",
+                "languageCode": code.removeprefix("a."),
+                "name": {"runs": [{"text": code}]},
+                **({"kind": "asr"} if code.startswith("a.") else {}),
+            }
+            for code in codes
+        ]
+
+    @pytest.mark.parametrize("codes, languages, expected", CASES)
+    async def test_transcript_api(self, codes, languages, expected):
+        from youtube_transcript_api import Transcript, TranscriptList
+
+        from content_core.processors.url.youtube import _fetch_best_transcript
+
+        api = MagicMock()
+        api.list.return_value = TranscriptList.build(
+            MagicMock(), "vid", {"captionTracks": self._tracks(codes)}
+        )
+        with patch.object(Transcript, "fetch", lambda self: self.language):
+            result = await _fetch_best_transcript.__wrapped__("vid", languages, api)
+        assert result == expected
+
+    # Unlike the transcript API, pytubefix falls back to the first caption (#185).
+    @pytest.mark.parametrize(
+        "codes, languages, expected",
+        [*CASES, pytest.param(["ar", "es-419"], ["pt"], "ar", id="no-such-language")],
+    )
+    def test_pytubefix(self, codes, languages, expected):
+        from pytubefix import Caption
+        from pytubefix.query import CaptionQuery
+
+        captions = CaptionQuery([Caption(track) for track in self._tracks(codes)])
+        with (
+            patch("pytubefix.YouTube") as mock_yt,
+            patch.object(Caption, "generate_srt_captions", lambda self: "srt"),
+            patch.object(Caption, "generate_txt_captions", lambda self: self.code),
+        ):
+            mock_yt.return_value.captions = captions
+            text, _ = _fetch_transcript_pytubefix.__wrapped__(
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ", languages
+            )
+        assert text == expected
+
+    async def test_transcript_api_without_the_language_still_finds_nothing(self):
+        import youtube_transcript_api as yta
+
+        from content_core.processors.url.youtube import _fetch_best_transcript
+
+        api = MagicMock()
+        api.list.return_value = yta.TranscriptList.build(
+            MagicMock(), "vid", {"captionTracks": self._tracks(["ar", "es-419"])}
+        )
+        api.fetch.side_effect = yta.NoTranscriptFound("vid", ["pt"], MagicMock())
+        with pytest.raises(NoTranscriptFound):
+            await _fetch_best_transcript.__wrapped__("vid", ["pt"], api)

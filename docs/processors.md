@@ -156,7 +156,7 @@ Located in `src/content_core/processors/media/`.
 - File: `processors/url/youtube.py`
 - Extracts transcripts from YouTube videos
 - Uses youtube-transcript-api (primary) with pytubefix as fallback
-- Supports configurable language preferences via `CCORE_YOUTUBE_LANGUAGES`
+- Supports configurable language preferences via `CCORE_YOUTUBE_LANGUAGES`. A language also matches its regional captions (`pt` matches `pt-BR` or `pt-PT`) when the video has no captions under that exact code or that of an earlier language in the list
 - Automatic retry with backoff for rate limiting
 
 ## Text Processor
