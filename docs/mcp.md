@@ -193,14 +193,15 @@ See the [usage guide](usage.md) for the full list of `CCORE_` environment variab
 MCP clients such as Claude Desktop and the official MCP SDKs start and stop the server for you. If your own code starts `content-core mcp` as a subprocess, stop it in this order, which follows the [shutdown sequence in the MCP specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle#shutdown):
 
 1. Close the server's stdin. The server exits on its own when its input ends.
-2. Wait for the process to exit, with a timeout.
-3. Only if the timeout expires, terminate the whole process tree, not just the process you started.
+2. Wait for the process to exit, with a timeout. Keep reading its stdout until then: a server blocked on a full pipe cannot exit.
+3. Only if the timeout expires, terminate the whole process tree, not just the process you started. On Linux and macOS, send `SIGTERM` first and `SIGKILL` only if the server still does not exit.
 
 ```python
 import os
 import signal
 import subprocess
 import sys
+import threading
 
 server = subprocess.Popen(
     ["content-core", "mcp"],
@@ -210,7 +211,16 @@ server = subprocess.Popen(
     start_new_session=True,  # own process group on Linux/macOS, ignored on Windows
 )
 
-# ... exchange MCP messages ...
+
+def read_messages():
+    for line in server.stdout:
+        ...  # handle one MCP message
+
+
+# Reads until the server exits, so a large reply never fills the pipe
+threading.Thread(target=read_messages, daemon=True).start()
+
+# ... send MCP messages to server.stdin ...
 
 server.stdin.close()
 try:
@@ -219,7 +229,11 @@ except subprocess.TimeoutExpired:
     if sys.platform == "win32":
         subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"])
     else:
-        os.killpg(server.pid, signal.SIGKILL)
+        os.killpg(server.pid, signal.SIGTERM)
+        try:
+            server.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            os.killpg(server.pid, signal.SIGKILL)
     server.wait()
 ```
 
