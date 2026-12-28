@@ -142,6 +142,47 @@ _TITLE_START_RE = re.compile(r"<title(?=[\s/>])", re.IGNORECASE)
 _TITLE_END_RE = re.compile(r"</title\s*>", re.IGNORECASE)
 
 
+def _is_self_closing_tag(tag_text: str) -> bool:
+    """True when an opening tag ends with a ``/>`` marker outside attribute values.
+
+    HTML keeps ``<script src=app.js/>`` open: the slash is part of the unquoted
+    value ``app.js/``. A slash only marks a self-closing tag when it follows
+    whitespace, a quoted value, the tag name or a boolean attribute name.
+    """
+    n = len(tag_text) - 1  # index of the closing ">"
+    i = 1
+    while i < n and not tag_text[i].isspace() and tag_text[i] not in "/>":
+        i += 1
+    while i < n:
+        while i < n and tag_text[i].isspace():
+            i += 1
+        if i >= n:
+            return False
+        if tag_text[i] == "/":
+            return i + 1 == n
+        # Attribute name.
+        while i < n and not tag_text[i].isspace() and tag_text[i] not in "=/>":
+            i += 1
+        while i < n and tag_text[i].isspace():
+            i += 1
+        if i < n and tag_text[i] == "=":
+            i += 1
+            while i < n and tag_text[i].isspace():
+                i += 1
+            if i < n and tag_text[i] in "\"'":
+                quote = tag_text[i]
+                i += 1
+                while i < n and tag_text[i] != quote:
+                    i += 1
+                if i < n:
+                    i += 1
+            else:
+                # Unquoted value: runs to whitespace or ">"; a slash is part of it.
+                while i < n and not tag_text[i].isspace():
+                    i += 1
+    return False
+
+
 class _TagScanner:
     """Linear-time tag and terminator lookups over one string.
 
@@ -238,8 +279,10 @@ def _visible_text_length(html_content: str) -> tuple[int, bool]:
     quoted ">" included). An unclosed comment, a tag with no ">", or an unclosed
     <script>/<style> element is flagged: markdownify drops the rest of the
     document after it, and real HTML does not leave one open. A raw-text tag
-    that ends with "/>" (XHTML, such as <script src="app.js"/>) is self-closing,
-    not an open element, so it is not flagged.
+    that ends with "/>" outside attribute values (XHTML, such as
+    <script src="app.js"/>) is self-closing, not an open element, so it is not
+    flagged; ``<script src=app.js/>`` keeps the slash in its unquoted value and
+    stays open.
     Single pass, linear in the input size.
     """
     text = strip_html_head(html_content)
@@ -272,7 +315,7 @@ def _visible_text_length(html_content: str) -> tuple[int, bool]:
         pos = tag_end
 
         raw_text = _RAW_TEXT_ELEMENT_RE.match(text, lt)
-        if raw_text and not text[lt:tag_end].rstrip().endswith("/>"):
+        if raw_text and not _is_self_closing_tag(text[lt:tag_end]):
             close = scanner.search(_RAW_TEXT_CLOSE_RES[raw_text.group(1).lower()], tag_end)
             if close:
                 pos = close.end()

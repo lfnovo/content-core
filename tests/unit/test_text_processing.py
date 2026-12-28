@@ -109,6 +109,17 @@ class TestProcessText:
         assert "Two" in result.content
         assert "<p>" not in result.content
 
+    async def test_unquoted_slash_raw_text_tag_is_not_self_closing(self, config):
+        # HTML keeps <script src=app.js/> open: the slash belongs to the
+        # unquoted attribute value, so the loss guard must stay decisive.
+        text = "<p>One</p><p>Two</p><script src=app.js/>tail words"
+        assert detect_html(text) is True
+        assert _visible_text_length(text)[1] is True
+        with patch("content_core.processors.text.logger") as mock_logger:
+            result = await process_text(text, config)
+        assert result.content == text
+        mock_logger.warning.assert_called_once()
+
     async def test_long_link_destination_does_not_mask_lost_text(self, config):
         href = "https://example.com/" + "a" * 500
         text = (
@@ -290,6 +301,15 @@ class TestLossMeasurement:
         assert _visible_text_length('a < b and c > d') == (7, False)
         assert _visible_text_length('<p>a</p><script src="app.js"/>') == (1, False)
         assert _visible_text_length("<p>a</p><!-- bcd -->") == (1, False)
+
+    def test_visible_text_self_closing_marker_only_outside_attribute_values(self):
+        # Slash inside an unquoted value: the raw-text element stays open.
+        assert _visible_text_length("<p>a</p><script src=app.js/>tail") == (5, True)
+        assert _visible_text_length("<p>a</p><style src=x/>tail") == (5, True)
+        # Slash after a quoted value, whitespace or a boolean attribute is a marker.
+        assert _visible_text_length('<p>a</p><script src="app.js"/>tail') == (5, False)
+        assert _visible_text_length('<p>a</p><script src="app.js" />tail') == (5, False)
+        assert _visible_text_length("<p>a</p><script defer/>tail") == (5, False)
 
     def test_visible_text_skips_gt_inside_quoted_attributes(self):
         assert _visible_text_length('<div data-note="x > long value">OK</div>') == (2, False)
