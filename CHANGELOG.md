@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - HWPX files (Hancom Office) are no longer identified as EPUB and extracted as an empty placeholder (#128); they now raise `UnsupportedTypeException`. A ZIP with `META-INF/container.xml` counts as EPUB only when its `mimetype` member says so or is missing or empty.
 - `ContentCoreConfig` validates values on assignment, not only on construction (#147). `cfg.url_engine = "typo"` was accepted and surfaced at extraction time or not at all; it now raises the same `ValidationError` as the constructor, listing the valid values. This applies to every field, so out-of-range numbers and values that cannot be converted to the field's type are rejected too.
 - The MCP tool `summarize_content` no longer reports unrelated errors as a missing API key (#171). Any message containing "auth", such as "Unknown author field", got the API key hint and lost the original error. The hint now appears only for API key and authentication errors, including the Anthropic and Mistral ones it missed, and always includes the original error.
+- YouTube: a language in `youtube_languages` also matches its regional captions (#177). With `["pt"]`, a video whose captions are `pt-BR` and `pt-PT` returned the first caption of the list, often in another language. An exact match still wins over a regional one.
 
 ## [2.3.0] - 2026-11-07
 
