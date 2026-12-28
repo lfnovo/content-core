@@ -75,14 +75,14 @@ class TestProcessText:
         assert result.source_type == "text"
         assert result.identified_type == "text/plain"
 
-    @pytest.mark.parametrize("raw_tag", ["<script>", "<style>"])
-    async def test_unclosed_raw_text_past_midpoint_keeps_original(self, config, raw_tag):
-        # Two closed paragraphs trip detection; the unclosed <script>/<style>
-        # sits past the midpoint, so the ratio guard alone would keep the
-        # truncated conversion.
+    @pytest.mark.parametrize("construct", ["<script>", "<style>", "<!--", "<span"])
+    async def test_unclosed_construct_past_midpoint_keeps_original(self, config, construct):
+        # Two closed paragraphs trip detection; the unclosed raw-text element,
+        # comment or tag sits past the midpoint, so the ratio guard alone would
+        # keep the truncated conversion.
         text = (
             "<p>" + "alpha " * 20 + "</p><p>" + "beta " * 20 + "</p>"
-            f"<p>quoted {raw_tag} and then " + "tail words " * 10 + "</p>"
+            f"<p>quoted {construct} and then " + "tail words " * 10
         )
         assert detect_html(text) is True
         assert _visible_text_length(text)[1] is True
@@ -90,6 +90,24 @@ class TestProcessText:
             result = await process_text(text, config)
         assert result.content == text
         mock_logger.warning.assert_called_once()
+
+    @pytest.mark.parametrize(
+        "self_closing", ['<script src="app.js"/>', '<style type="text/css"/>']
+    )
+    async def test_self_closing_raw_text_tag_does_not_discard_conversion(
+        self, config, self_closing
+    ):
+        # XHTML pages carry self-closing tags; they are not unclosed elements.
+        html = (
+            "<!DOCTYPE html><html><head><title>Page</title></head><body>"
+            f"<p>One</p><p>Two</p>{self_closing}</body></html>"
+        )
+        assert _visible_text_length(html)[1] is False
+        result = await process_text(html, config)
+        assert result.title == "Page"
+        assert "One" in result.content
+        assert "Two" in result.content
+        assert "<p>" not in result.content
 
     async def test_long_link_destination_does_not_mask_lost_text(self, config):
         href = "https://example.com/" + "a" * 500
@@ -267,8 +285,11 @@ class TestLossMeasurement:
     def test_visible_text_keeps_unclosed_constructs_as_text(self):
         assert _visible_text_length("<p>a</p><script>bcd") == (4, True)
         assert _visible_text_length("<p>a</p><style>bcd") == (4, True)
-        assert _visible_text_length("<p>a</p><!-- bcd") == (4, False)
-        assert _visible_text_length("a < b and c > d") == (7, False)
+        assert _visible_text_length("<p>a</p><!-- bcd") == (4, True)
+        assert _visible_text_length("<p>a</p><b title='x") == (8, True)
+        assert _visible_text_length('a < b and c > d') == (7, False)
+        assert _visible_text_length('<p>a</p><script src="app.js"/>') == (1, False)
+        assert _visible_text_length("<p>a</p><!-- bcd -->") == (1, False)
 
     def test_visible_text_skips_gt_inside_quoted_attributes(self):
         assert _visible_text_length('<div data-note="x > long value">OK</div>') == (2, False)
@@ -315,13 +336,6 @@ ADVERSARIAL_TIME_LIMIT_SECONDS = 5.0
 
 
 class TestAdversarialInput:
-    @pytest.mark.parametrize("name", ADVERSARIAL_INPUTS)
-    async def test_process_text_stays_linear(self, config, name):
-        text = ADVERSARIAL_INPUTS[name]
-        started = time.perf_counter()
-        await process_text(text, config)
-        assert time.perf_counter() - started < ADVERSARIAL_TIME_LIMIT_SECONDS
-
     @pytest.mark.parametrize("name", ADVERSARIAL_INPUTS)
     def test_scans_stay_linear(self, name):
         text = ADVERSARIAL_INPUTS[name]

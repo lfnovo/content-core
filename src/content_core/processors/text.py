@@ -231,25 +231,26 @@ def _alnum_length(text: str) -> int:
 
 def _visible_text_length(html_content: str) -> tuple[int, bool]:
     """Letters and digits a faithful conversion should keep, and whether an
-    unclosed <script>/<style> element makes the original text decisive.
+    unclosed construct makes the original text decisive.
 
     Ignores what markdownify legitimately discards: <head>, comments and closed
     <script>/<style> elements, plus the markup itself (tag names and attributes,
-    quoted ">" included). Unclosed comments, tags and <script>/<style> elements
-    are kept as text, so a conversion that swallows them is caught by the guard.
-    An unclosed <script>/<style> is flagged separately: markdownify drops the
-    rest of the document after it, and real HTML does not leave one open.
+    quoted ">" included). An unclosed comment, a tag with no ">", or an unclosed
+    <script>/<style> element is flagged: markdownify drops the rest of the
+    document after it, and real HTML does not leave one open. A raw-text tag
+    that ends with "/>" (XHTML, such as <script src="app.js"/>) is self-closing,
+    not an open element, so it is not flagged.
     Single pass, linear in the input size.
     """
     text = strip_html_head(html_content)
     scanner = _TagScanner(text)
     total = 0
-    unclosed_raw_text = False
+    unclosed_construct = False
     pos = 0
     while True:
         lt = text.find("<", pos)
         if lt < 0:
-            return total + _alnum_length(html.unescape(text[pos:])), unclosed_raw_text
+            return total + _alnum_length(html.unescape(text[pos:])), unclosed_construct
         total += _alnum_length(html.unescape(text[pos:lt]))
         pos = lt + 1
 
@@ -257,6 +258,8 @@ def _visible_text_length(html_content: str) -> tuple[int, bool]:
             comment_end = scanner.search(_COMMENT_END_RE, lt + len(_COMMENT_START))
             if comment_end:
                 pos = comment_end.end()
+            else:
+                unclosed_construct = True
             continue
 
         tag = _TAG_START_RE.match(text, lt)
@@ -264,16 +267,17 @@ def _visible_text_length(html_content: str) -> tuple[int, bool]:
             continue
         tag_end = scanner.tag_end(tag.end())
         if tag_end < 0:
+            unclosed_construct = True
             continue
         pos = tag_end
 
         raw_text = _RAW_TEXT_ELEMENT_RE.match(text, lt)
-        if raw_text:
+        if raw_text and not text[lt:tag_end].rstrip().endswith("/>"):
             close = scanner.search(_RAW_TEXT_CLOSE_RES[raw_text.group(1).lower()], tag_end)
             if close:
                 pos = close.end()
             else:
-                unclosed_raw_text = True
+                unclosed_construct = True
 
 
 def _converted_text_length(html_content: str) -> int:
@@ -316,10 +320,11 @@ def _convert_html(content: str) -> tuple[str, str] | None:
     logger.debug("HTML detected in content, converting to markdown")
     title = extract_html_title(content)
     converted = md(strip_html_head(content), heading_style="ATX", bullets="-")
-    expected, unclosed_raw_text = _visible_text_length(content)
-    if unclosed_raw_text:
+    expected, unclosed_construct = _visible_text_length(content)
+    if unclosed_construct:
         logger.warning(
-            "HTML conversion found an unclosed <script> or <style>; keeping original content"
+            "HTML conversion found an unclosed comment, tag, <script> or <style>; "
+            "keeping original content"
         )
         return None
     retained = _converted_text_length(content)
