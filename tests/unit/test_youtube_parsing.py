@@ -531,6 +531,18 @@ class TestRegionalLanguages:
         pytest.param(["pt-BR", "a.pt"], ["pt"], "a.pt", id="exact-generated-wins"),
         pytest.param(["pt-BR", "pt-PT"], ["pt-PT"], "pt-PT", id="exact-region"),
         pytest.param(["fil", "en"], ["fi", "en"], "en", id="not-a-prefix-match"),
+        pytest.param(
+            ["a.en", "es-419"],
+            ["en", "es", "pt"],
+            "a.en",
+            id="earlier-exact-generated-wins",
+        ),
+        pytest.param(
+            ["es", "en-GB"],
+            ["en", "es", "pt"],
+            "en-GB",
+            id="earlier-regional-before-later-exact",
+        ),
     ]
 
     @staticmethod

@@ -142,12 +142,16 @@ def _expand_regional_languages(languages, available):
     """Replace a language the video does not have with its regional tracks.
 
     ``pt`` becomes ``pt-BR`` and ``pt-PT``, in the order of ``available``, only
-    when there is no ``pt`` track, manual or generated.
+    when there is no ``pt`` track, manual or generated. Languages after the
+    first one with an exact track are not expanded: manual tracks are looked up
+    first, so a manual ``es-419`` would beat a generated ``en``.
     """
     expanded = []
+    exact_found = False
     for lang in languages:
+        exact_found = exact_found or lang in available
         regional = [code for code in available if code.startswith(f"{lang}-")]
-        if lang in available or not regional:
+        if exact_found or not regional:
             expanded.append(lang)
         else:
             expanded.extend(regional)
