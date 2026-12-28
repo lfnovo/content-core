@@ -173,8 +173,8 @@ async def extract_from_url(url: str, config: ContentCoreConfig) -> ExtractionOut
         ConfigurationError: the named engine cannot be used (e.g.
             ``crawl4ai`` not installed), or ``url_engine`` is not a known
             engine. Literal validation on the config field makes the latter
-            unreachable through the model; it catches callers that assign the
-            field directly.
+            unreachable through the model; it catches callers that skip
+            validation, for example with ``model_copy(update=...)``.
     """
     if config.url_engine not in VALID_URL_ENGINES:
         raise ConfigurationError(

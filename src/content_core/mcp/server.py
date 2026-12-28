@@ -1,8 +1,10 @@
 """Content Core MCP Server — extract and summarize content."""
+import re
 from importlib.metadata import PackageNotFoundError, version
 from typing import get_args
 
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 from loguru import logger
 
 from content_core.common.types import DocumentEngine, UrlEngine
@@ -10,6 +12,16 @@ from content_core.logging import configure_logging
 
 VALID_URL_ENGINES = frozenset(get_args(UrlEngine))
 VALID_DOC_ENGINES = frozenset(get_args(DocumentEngine))
+
+# Esperanto reports a provider failure as a RuntimeError with the provider's
+# message, or "HTTP <status>" when it finds none, and no status attribute. The
+# text is all there is to tell a rejected key from any other failure.
+# "api" must start a word, or a camel-case part of one: InvalidApiKey counts,
+# fastapi_key does not.
+_API_KEY_ERROR = re.compile(
+    r"(?:(?<![A-Za-z])(?i:api)|(?<=[a-z])A(?:pi|PI))[ _-]?(?i:key)"
+    r"|(?i:\bauth\b|\bauthenticat(?:e|ed|ion)\b|\bunauthorized\b|\bHTTP 401\b)"
+)
 
 
 def _package_version() -> str:
@@ -54,23 +66,23 @@ async def extract_content(
     from content_core.extraction import extract_content as _extract
 
     if not url and not file_path:
-        return "Error: Provide either 'url' or 'file_path'"
+        raise ToolError("Provide either 'url' or 'file_path'")
     if url and file_path:
-        return "Error: Provide only one of 'url' or 'file_path', not both"
+        raise ToolError("Provide only one of 'url' or 'file_path', not both")
 
     kwargs = {}
     if engine:
         if file_path:
             if engine not in VALID_DOC_ENGINES:
-                return (
-                    f"Error: Invalid document engine '{engine}'. "
+                raise ToolError(
+                    f"Invalid document engine '{engine}'. "
                     f"Choose from: {', '.join(sorted(VALID_DOC_ENGINES))}"
                 )
             kwargs["document_engine"] = engine
         else:
             if engine not in VALID_URL_ENGINES:
-                return (
-                    f"Error: Invalid URL engine '{engine}'. "
+                raise ToolError(
+                    f"Invalid URL engine '{engine}'. "
                     f"Choose from: {', '.join(sorted(VALID_URL_ENGINES))}"
                 )
             kwargs["url_engine"] = engine
@@ -81,14 +93,13 @@ async def extract_content(
     if no_ocr:
         kwargs["docling_ocr"] = False
 
-    config = ContentCoreConfig(**kwargs) if kwargs else None
-
     try:
+        config = ContentCoreConfig(**kwargs) if kwargs else None
         result = await _extract(url=url, file_path=file_path, config=config)
         return result.content or ""
     except Exception as e:
         logger.error(f"Extraction failed: {e}")
-        return f"Error: {e}"
+        raise ToolError(str(e) or type(e).__name__) from e
 
 
 @mcp.tool
@@ -109,18 +120,21 @@ async def summarize_content(
 
     try:
         result = await summarize(content, context)
-        return result or ""
     except Exception as e:
-        error_msg = str(e).lower()
-        if "api key" in error_msg or "authentication" in error_msg or "auth" in error_msg or "api_key" in error_msg or "unauthorized" in error_msg:
+        if _API_KEY_ERROR.search(str(e)):
             logger.error(f"Summarization failed — missing or invalid API key: {e}")
-            return (
-                "Error: Summarization requires a valid LLM API key (e.g., OPENAI_API_KEY). "
+            raise ToolError(
+                "Summarization requires a valid LLM API key (e.g., OPENAI_API_KEY). "
                 "The extract_content tool does not require an API key for most sources. "
-                "Consider using extract_content instead if you only need the raw content."
-            )
+                "Consider using extract_content instead if you only need the raw content. "
+                f"Original error: {e}"
+            ) from e
         logger.error(f"Summarization failed: {e}")
-        return f"Error: {e}"
+        raise ToolError(str(e) or type(e).__name__) from e
+    if not result or not result.strip():
+        logger.error("Summarization returned no result")
+        raise ToolError("Summarization returned no result")
+    return result
 
 
 def main(debug: bool = False):

@@ -138,6 +138,26 @@ def _build_transcript_api(config: ContentCoreConfig) -> YouTubeTranscriptApi:
 _NO_TRANSCRIPT_ERRORS = (yta.NoTranscriptFound, yta.TranscriptsDisabled)
 
 
+def _expand_regional_languages(languages, available):
+    """Replace a language the video does not have with its regional tracks.
+
+    ``pt`` becomes ``pt-BR`` and ``pt-PT``, in the order of ``available``, only
+    when there is no ``pt`` track, manual or generated. Languages after the
+    first one with an exact track are not expanded: manual tracks are looked up
+    first, so a manual ``es-419`` would beat a generated ``en``.
+    """
+    expanded = []
+    exact_found = False
+    for lang in languages:
+        exact_found = exact_found or lang in available
+        regional = [code for code in available if code.startswith(f"{lang}-")]
+        if exact_found or not regional:
+            expanded.append(lang)
+        else:
+            expanded.extend(regional)
+    return expanded
+
+
 @retry_youtube()
 async def _fetch_best_transcript(
     video_id, preferred_langs=["en", "es", "pt"], api=None
@@ -156,6 +176,9 @@ async def _fetch_best_transcript(
     except _NO_TRANSCRIPT_ERRORS as e:
         raise NoTranscriptFound(f"No transcript available for video {video_id}") from e
 
+    preferred_langs = _expand_regional_languages(
+        preferred_langs, [t.language_code for t in transcript_list]
+    )
     last_error = None
 
     # First try: Manual transcripts in preferred languages
@@ -234,6 +257,13 @@ def _fetch_transcript_pytubefix(url, languages=["en", "es", "pt"], proxy=None):
 
     # Try to get captions in the preferred languages
     if yt.captions:
+        # Generated captions are keyed "a.<lang>"; manual ones go first.
+        codes = sorted(
+            (c.code for c in yt.captions), key=lambda code: code.startswith("a.")
+        )
+        languages = _expand_regional_languages(
+            languages, [code.removeprefix("a.") for code in codes]
+        )
         for lang in languages:
             if lang in yt.captions:
                 caption = yt.captions[lang]
