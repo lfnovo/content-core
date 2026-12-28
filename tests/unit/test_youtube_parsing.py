@@ -572,7 +572,11 @@ class TestRegionalLanguages:
             result = await _fetch_best_transcript.__wrapped__("vid", languages, api)
         assert result == expected
 
-    @pytest.mark.parametrize("codes, languages, expected", CASES)
+    # Unlike the transcript API, pytubefix falls back to the first caption (#185).
+    @pytest.mark.parametrize(
+        "codes, languages, expected",
+        [*CASES, pytest.param(["ar", "es-419"], ["pt"], "ar", id="no-such-language")],
+    )
     def test_pytubefix(self, codes, languages, expected):
         from pytubefix import Caption
         from pytubefix.query import CaptionQuery
