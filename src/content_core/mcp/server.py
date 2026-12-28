@@ -93,8 +93,8 @@ async def extract_content(
     if no_ocr:
         kwargs["docling_ocr"] = False
 
-    config = ContentCoreConfig(**kwargs) if kwargs else None
     try:
+        config = ContentCoreConfig(**kwargs) if kwargs else None
         result = await _extract(url=url, file_path=file_path, config=config)
         return result.content or ""
     except Exception as e:
@@ -131,7 +131,10 @@ async def summarize_content(
             ) from e
         logger.error(f"Summarization failed: {e}")
         raise ToolError(str(e) or type(e).__name__) from e
-    return result or ""
+    if not result:
+        logger.error("Summarization returned no result")
+        raise ToolError("Summarization returned no result")
+    return result
 
 
 def main(debug: bool = False):

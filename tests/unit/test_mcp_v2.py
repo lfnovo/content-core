@@ -317,6 +317,25 @@ class TestToolCallErrorFlag:
         assert "firecrawl" in result.content[0].text
 
     @pytest.mark.asyncio
+    async def test_invalid_environment_setting_is_flagged(self, monkeypatch):
+        """Building the config fails here, before the extraction starts."""
+        monkeypatch.setenv("CCORE_URL_ENGINE", "firecrwl")
+        result = await _call(
+            "extract_content", {"file_path": "/tmp/a.pdf", "no_ocr": True}
+        )
+        assert _is_error(result)
+        assert "'firecrawl'" in result.content[0].text
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("summary", [None, ""])
+    async def test_summary_without_a_result_is_flagged(self, summary):
+        _, arguments, backend = SUMMARIZE
+        with patch(backend, new_callable=AsyncMock, return_value=summary):
+            result = await _call("summarize_content", arguments)
+        assert _is_error(result)
+        assert result.content[0].text == "Summarization returned no result"
+
+    @pytest.mark.asyncio
     async def test_missing_api_key_keeps_the_hint(self):
         _, arguments, backend = SUMMARIZE
         with patch(
