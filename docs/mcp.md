@@ -192,7 +192,7 @@ See the [usage guide](usage.md) for the full list of `CCORE_` environment variab
 
 MCP clients such as Claude Desktop and the official MCP SDKs start and stop the server for you. If your own code starts `content-core mcp` as a subprocess, stop it in this order, which follows the [shutdown sequence in the MCP specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle#shutdown):
 
-1. Close the server's stdin. The server exits on its own when its input ends.
+1. Wait for the replies you still need, then close the server's stdin. A request still running at that point is answered with a `Connection closed` error. The server exits on its own when its input ends.
 2. Wait for the process to exit, with a timeout. Keep reading its stdout until then: a server blocked on a full pipe cannot exit.
 3. Only if the timeout expires, terminate the whole process tree, not just the process you started. On Linux and macOS, send `SIGTERM` first and `SIGKILL` only if the server still does not exit.
 
@@ -221,7 +221,7 @@ def read_messages():
 reader = threading.Thread(target=read_messages, daemon=True)
 reader.start()
 
-# ... send MCP messages to server.stdin ...
+# ... send MCP messages to server.stdin and wait for their replies ...
 
 server.stdin.close()
 try:
