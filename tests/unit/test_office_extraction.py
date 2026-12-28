@@ -486,6 +486,18 @@ INPUT_CONTENT = Path(__file__).parent.parent / "input_content"
 OFFICE_EXTENSIONS = ["docx", "xlsx", "pptx", "odt", "ods", "odp"]
 
 
+def _fixture_with_content_xml(path, change):
+    """Copy the OpenDocument fixture of the same extension, changing its content.xml."""
+    with (
+        zipfile.ZipFile(INPUT_CONTENT / f"file{path.suffix}") as source,
+        zipfile.ZipFile(path, "w") as target,
+    ):
+        for name in source.namelist():
+            data = source.read(name)
+            target.writestr(name, change(data) if name == "content.xml" else data)
+    return path
+
+
 class TestUnreadableOfficeFile:
     @pytest.mark.parametrize("extension", OFFICE_EXTENSIONS)
     async def test_corrupt_file_raises_typed_error(self, tmp_path, extension):
@@ -509,20 +521,26 @@ class TestUnreadableOfficeFile:
                 return xml[: len(xml) * 9 // 10]
             return xml.replace(b" xmlns:text=", b" xmlns:other=")
 
-        path = tmp_path / f"damaged.{extension}"
-        with (
-            zipfile.ZipFile(INPUT_CONTENT / f"file.{extension}") as source,
-            zipfile.ZipFile(path, "w") as target,
-        ):
-            for name in source.namelist():
-                data = source.read(name)
-                target.writestr(name, break_xml(data) if name == "content.xml" else data)
+        path = _fixture_with_content_xml(tmp_path / f"damaged.{extension}", break_xml)
 
         with pytest.raises(FileOperationError, match=f"damaged.{extension}"):
             await extract_content(
                 file_path=str(path), config=ContentCoreConfig(document_engine="simple")
             )
         assert capsys.readouterr().out == ""
+
+    @pytest.mark.parametrize("extension", ["odt", "ods"])
+    async def test_prefix_odfpy_would_declare_still_raises(self, tmp_path, extension):
+        """odfpy declares a missing ``table`` itself; the file is malformed all the same."""
+        path = _fixture_with_content_xml(
+            tmp_path / f"no-table.{extension}",
+            lambda xml: xml.replace(b" xmlns:table=", b" xmlns:other="),
+        )
+
+        with pytest.raises(FileOperationError, match="unbound prefix"):
+            await extract_content(
+                file_path=str(path), config=ContentCoreConfig(document_engine="simple")
+            )
 
     @pytest.mark.parametrize(
         "extension, new_document",
