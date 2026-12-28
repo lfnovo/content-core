@@ -67,6 +67,22 @@ async def test_youtu_be_url_calls_extract_youtube():
         assert result is expected
 
 
+@pytest.mark.asyncio
+async def test_youtube_music_url_calls_extract_youtube():
+    expected = _make_output(source_type="url", identified_type="youtube")
+    with patch(
+        "content_core.extraction.extract_youtube", new_callable=AsyncMock, return_value=expected
+    ) as mock, patch(
+        "content_core.extraction.extract_from_url",
+        new_callable=AsyncMock,
+        return_value=_make_output(source_type="url", identified_type="article"),
+    ) as mock_url:
+        result = await extract_content(url="https://music.youtube.com/watch?v=dQw4w9WgXcQ")
+        mock.assert_awaited_once()
+        mock_url.assert_not_awaited()
+        assert result is expected
+
+
 # ---------------------------------------------------------------------------
 # 2b. Reddit URL -> extract_reddit
 # ---------------------------------------------------------------------------
