@@ -1,5 +1,7 @@
 """Unit tests for content_core.processors.document (office extraction)."""
 
+import zipfile
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -155,7 +157,7 @@ from content_core.processors.document.odf import (  # noqa: E402
     extract_odt_content,
 )
 
-LOAD = "content_core.processors.document.odf.load"
+LOAD = "content_core.processors.document.odf._load"
 
 
 def _row(*values, repeat=None):
@@ -480,6 +482,7 @@ from openpyxl import Workbook  # noqa: E402
 
 from content_core import extract_content  # noqa: E402
 
+INPUT_CONTENT = Path(__file__).parent.parent / "input_content"
 OFFICE_EXTENSIONS = ["docx", "xlsx", "pptx", "odt", "ods", "odp"]
 
 
@@ -493,6 +496,53 @@ class TestUnreadableOfficeFile:
             await extract_content(
                 file_path=str(path), config=ContentCoreConfig(document_engine="simple")
             )
+
+    @pytest.mark.parametrize("damage", ["cut at the start", "cut near the end", "undeclared prefix"])
+    @pytest.mark.parametrize("extension", ["odt", "ods", "odp"])
+    async def test_damaged_opendocument_content_raises(self, tmp_path, capsys, extension, damage):
+        """odfpy accepts these files and returns what it read before the damage."""
+
+        def break_xml(xml):
+            if damage == "cut at the start":
+                return xml[: xml.index(b"<office:body>") + 40]
+            if damage == "cut near the end":
+                return xml[: len(xml) * 9 // 10]
+            return xml.replace(b" xmlns:text=", b" xmlns:other=")
+
+        path = tmp_path / f"damaged.{extension}"
+        with (
+            zipfile.ZipFile(INPUT_CONTENT / f"file.{extension}") as source,
+            zipfile.ZipFile(path, "w") as target,
+        ):
+            for name in source.namelist():
+                data = source.read(name)
+                target.writestr(name, break_xml(data) if name == "content.xml" else data)
+
+        with pytest.raises(FileOperationError, match=f"damaged.{extension}"):
+            await extract_content(
+                file_path=str(path), config=ContentCoreConfig(document_engine="simple")
+            )
+        assert capsys.readouterr().out == ""
+
+    @pytest.mark.parametrize(
+        "extension, new_document",
+        [
+            ("odt", OpenDocumentText),
+            ("ods", OpenDocumentSpreadsheet),
+            ("odp", OpenDocumentPresentation),
+        ],
+    )
+    async def test_opendocument_without_text_returns_empty_content(
+        self, tmp_path, extension, new_document
+    ):
+        path = tmp_path / f"empty.{extension}"
+        new_document().save(str(path))
+
+        result = await extract_content(
+            file_path=str(path), config=ContentCoreConfig(document_engine="simple")
+        )
+
+        assert result.content == ""
 
     @pytest.mark.parametrize("extension", OFFICE_EXTENSIONS)
     async def test_missing_file_raises_file_not_found(self, tmp_path, extension):
