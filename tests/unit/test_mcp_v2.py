@@ -220,14 +220,15 @@ class TestSummarizeContent:
                 "Anthropic API error: invalid x-api-key",
                 True,
             ),
-            # No "error" object, so Esperanto reports only the status.
             (
                 "mistral",
                 401,
                 {"detail": "Invalid API Key"},
-                "Mistral API error: HTTP 401",
+                "Mistral API error: Invalid API Key",
                 True,
             ),
+            # No reason in the body, so Esperanto reports the status.
+            ("mistral", 401, {}, "Mistral API error: HTTP 401", True),
             (
                 "anthropic",
                 400,

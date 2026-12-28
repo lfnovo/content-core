@@ -77,7 +77,7 @@ class ContentCoreConfig(BaseSettings):
 
     # LLM models (for summarize)
     llm_provider: str = "openai"
-    llm_model: str = "gpt-4o-mini"
+    llm_model: str = "gpt-5.4-mini"
     summary_model: Optional[str] = None  # Falls back to llm_model
 
     # STT
