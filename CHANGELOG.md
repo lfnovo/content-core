@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ContentCoreConfig` validates values on assignment, not only on construction (#147). `cfg.url_engine = "typo"` was accepted and surfaced at extraction time or not at all; it now raises the same `ValidationError` as the constructor, listing the valid values. This applies to every field, so out-of-range numbers and values that cannot be converted to the field's type are rejected too.
 - The MCP tool `summarize_content` no longer reports unrelated errors as a missing API key (#171). Any message containing "auth", such as "Unknown author field", got the API key hint and lost the original error. The hint now appears only for API key and authentication errors, including the Anthropic and Mistral ones it missed, and always includes the original error.
 - YouTube: a language in `youtube_languages` also matches its regional captions (#177). With `["pt"]`, a video with captions in `ar`, `pt-BR` and `pt-PT` returned `ar`, the first of the list. An exact match still wins over a regional one of the same language or of a later one. A manual regional caption of an earlier language now wins over an exact match of a later one: with the default `en, es, pt`, `en-GB` is returned before `es`.
+- A chart sheet no longer fails a whole XLSX, nor a shape python-pptx cannot classify a whole PPTX (#169). The chart sheet is skipped with a warning and the worksheets are read; the shape's text is kept. A workbook with only chart sheets still raises `FileOperationError`.
 
 ## [2.3.0] - 2026-11-07
 
