@@ -5,6 +5,7 @@ A local aiohttp server stands in for the remote site, so no network is needed.
 
 import ipaddress
 import socket
+from importlib.metadata import version
 
 import pytest
 from aiohttp import web
@@ -18,7 +19,10 @@ from content_core.common.http import (
     guarded_session,
     is_blocked_address,
 )
+from content_core.extraction import _fetch_remote_file
+from content_core.processors.url import _fetch_url_mime_type
 from content_core.processors.url.bs4 import _fetch_url_html
+from content_core.processors.url.reddit import _fetch_reddit_json
 
 
 @pytest.fixture
@@ -168,3 +172,56 @@ async def test_redirect_to_hostname_resolving_to_link_local_is_refused(
                 params={"to": "http://metadata.attacker.test/latest/"},
             ):
                 pass
+
+
+@pytest.fixture
+async def recorded_site():
+    """Local server that answers any path and records each request it gets."""
+    requests = []
+
+    async def handler(request):
+        requests.append((request.method, request.path, request.headers["User-Agent"]))
+        if request.path == "/redirect":
+            raise web.HTTPFound("/landing")
+        return web.json_response({})
+
+    app = web.Application()
+    app.router.add_route("*", "/{path:.*}", handler)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    tcp = web.TCPSite(runner, "127.0.0.1", 0)
+    await tcp.start()
+    port = tcp._server.sockets[0].getsockname()[1]
+    yield f"http://127.0.0.1:{port}", requests
+    await runner.cleanup()
+
+
+EXPECTED_USER_AGENT = (
+    f"content-core/{version('content-core')} (+https://github.com/lfnovo/content-core)"
+)
+
+
+@pytest.mark.parametrize(
+    "fetch,method,path",
+    [
+        (_fetch_url_html, "GET", "/page"),
+        (_fetch_url_mime_type, "HEAD", "/page"),
+        (_fetch_remote_file, "GET", "/page"),
+        (_fetch_reddit_json, "GET", "/page.json"),
+    ],
+)
+async def test_requests_to_user_urls_name_content_core(
+    recorded_site, fetch, method, path
+):
+    site, requests = recorded_site
+    await fetch(f"{site}/page")
+    assert requests == [(method, path, EXPECTED_USER_AGENT)]
+
+
+async def test_user_agent_is_kept_on_redirect(recorded_site):
+    site, requests = recorded_site
+    await _fetch_url_html(f"{site}/redirect")
+    assert requests == [
+        ("GET", "/redirect", EXPECTED_USER_AGENT),
+        ("GET", "/landing", EXPECTED_USER_AGENT),
+    ]

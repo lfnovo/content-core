@@ -16,6 +16,8 @@ File type detection is done in pure Python using binary signatures and content a
 
 Located in `src/content_core/processors/url/`.
 
+Requests that Content Core makes itself to a URL you pass (the `simple` engine, type detection, file downloads and Reddit) send the User-Agent `content-core/<version> (+https://github.com/lfnovo/content-core)`. Some sites, such as Wikipedia, refuse an HTTP library's default User-Agent; a site that blocks bots in other ways can still answer `403`.
+
 ### Engine Selection
 
 The `url_engine` setting controls which processor handles web URLs. When set to `auto` (the default), Content Core tries engines in this order:

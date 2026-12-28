@@ -27,6 +27,12 @@ from aiohttp.abc import AbstractResolver, ResolveResult
 from yarl import URL
 
 from content_core.common.exceptions import InvalidInputError
+from content_core.common.version import package_version
+
+# Some sites, Wikipedia among them, answer 403 to an HTTP library's default.
+USER_AGENT = (
+    f"content-core/{package_version()} (+https://github.com/lfnovo/content-core)"
+)
 
 # AWS IMDSv6 is a Unique Local Address, not link-local.
 _AWS_IMDS_V6 = ipaddress.ip_address("fd00:ec2::254")
@@ -113,11 +119,12 @@ def guarded_session(**kwargs: Any) -> aiohttp.ClientSession:
 
     Use it for any request whose URL comes from the caller. The initial URL's
     IP literal is checked by ``guarded_request_url``; pass the URL through it
-    before the request.
+    before the request. Requests carry ``USER_AGENT``.
     """
     trace = aiohttp.TraceConfig()
     trace.on_request_redirect.append(_on_request_redirect)
     kwargs.setdefault("trust_env", True)
+    kwargs.setdefault("headers", {"User-Agent": USER_AGENT})
     return aiohttp.ClientSession(
         connector=aiohttp.TCPConnector(resolver=GuardedResolver()),
         trace_configs=[trace],
