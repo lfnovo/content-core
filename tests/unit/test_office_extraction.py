@@ -528,8 +528,13 @@ class TestXlsxContent:
         path = tmp_path / "chart.xlsx"
         wb.save(path)
 
-        content = await extract_xlsx_content(str(path))
+        with patch("content_core.processors.document.xlsx.logger") as mock_logger:
+            content = await extract_xlsx_content(str(path))
 
+        assert [call.args[0] for call in mock_logger.warning.call_args_list] == [
+            "Skipping XLSX chart sheet 'First chart'",
+            "Skipping XLSX chart sheet 'Middle chart'",
+        ]
         assert content == (
             "\n# Sheet: Sales\n\n| Region | Total |\n| --- | --- |\n| EMEA | 42 |\n"
             "\n# Sheet: Notes\n\n| Checked |\n| --- |"
