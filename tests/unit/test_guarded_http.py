@@ -25,6 +25,13 @@ from content_core.processors.url.bs4 import _fetch_url_html
 from content_core.processors.url.reddit import _fetch_reddit_json
 
 
+@pytest.fixture(autouse=True)
+def bypass_proxy_for_local_server(monkeypatch):
+    """The sessions honor the developer's proxy, which cannot reach the server."""
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+
+
 @pytest.fixture
 async def site():
     """Local server: /ok answers, /redirect?to=<target> redirects to <target>."""
@@ -225,3 +232,19 @@ async def test_user_agent_is_kept_on_redirect(recorded_site):
         ("GET", "/redirect", EXPECTED_USER_AGENT),
         ("GET", "/landing", EXPECTED_USER_AGENT),
     ]
+
+
+@pytest.mark.parametrize(
+    "headers,expected",
+    [
+        (None, EXPECTED_USER_AGENT),
+        ({"Accept": "text/html"}, EXPECTED_USER_AGENT),
+        ({"user-agent": "custom"}, "custom"),
+    ],
+)
+async def test_session_headers_keep_the_user_agent(recorded_site, headers, expected):
+    site, requests = recorded_site
+    async with guarded_session(headers=headers) as session:
+        async with session.get(f"{site}/page"):
+            pass
+    assert requests == [("GET", "/page", expected)]

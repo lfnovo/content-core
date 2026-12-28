@@ -24,6 +24,7 @@ from typing import Any
 
 import aiohttp
 from aiohttp.abc import AbstractResolver, ResolveResult
+from multidict import CIMultiDict
 from yarl import URL
 
 from content_core.common.exceptions import InvalidInputError
@@ -119,15 +120,18 @@ def guarded_session(**kwargs: Any) -> aiohttp.ClientSession:
 
     Use it for any request whose URL comes from the caller. The initial URL's
     IP literal is checked by ``guarded_request_url``; pass the URL through it
-    before the request. Requests carry ``USER_AGENT``.
+    before the request. Requests carry ``USER_AGENT`` unless ``headers`` names
+    another one.
     """
     trace = aiohttp.TraceConfig()
     trace.on_request_redirect.append(_on_request_redirect)
     kwargs.setdefault("trust_env", True)
-    kwargs.setdefault("headers", {"User-Agent": USER_AGENT})
+    headers = CIMultiDict(kwargs.pop("headers", None) or {})
+    headers.setdefault("User-Agent", USER_AGENT)
     return aiohttp.ClientSession(
         connector=aiohttp.TCPConnector(resolver=GuardedResolver()),
         trace_configs=[trace],
+        headers=headers,
         **kwargs,
     )
 
