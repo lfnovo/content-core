@@ -188,6 +188,61 @@ See the [usage guide](usage.md) for the full list of `CCORE_` environment variab
 - Firecrawl: [firecrawl.dev](https://www.firecrawl.dev/) or [self-host](https://github.com/mendableai/firecrawl/blob/main/SELF_HOST.md)
 - Jina: [jina.ai](https://jina.ai/)
 
+## Stopping the Server
+
+MCP clients such as Claude Desktop and the official MCP SDKs start and stop the server for you. If your own code starts `content-core mcp` as a subprocess, stop it in this order, which follows the [shutdown sequence in the MCP specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle#shutdown):
+
+1. Wait for the replies you still need, then close the server's stdin. A request still running at that point is answered with a `Connection closed` error. The server exits on its own when its input ends.
+2. Wait for the process to exit, with a timeout. Keep reading its stdout until then: a server blocked on a full pipe cannot exit.
+3. Only if the timeout expires, terminate the whole process tree, not just the process you started. On Linux and macOS, send `SIGTERM` first and `SIGKILL` only if the server still does not exit.
+
+```python
+import os
+import signal
+import subprocess
+import sys
+import threading
+
+server = subprocess.Popen(
+    ["content-core", "mcp"],
+    stdin=subprocess.PIPE,
+    stdout=subprocess.PIPE,
+    cwd="/path/to/a/stable/directory",
+    start_new_session=True,  # own process group on Linux/macOS, ignored on Windows
+)
+
+
+def read_messages():
+    for line in server.stdout:
+        ...  # handle one MCP message
+
+
+# Reads until the server exits, so a large reply never fills the pipe
+reader = threading.Thread(target=read_messages, daemon=True)
+reader.start()
+
+# ... send MCP messages to server.stdin and wait for their replies ...
+
+server.stdin.close()
+try:
+    server.wait(timeout=10)
+except subprocess.TimeoutExpired:
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/PID", str(server.pid), "/T", "/F"])
+    else:
+        os.killpg(server.pid, signal.SIGTERM)
+        try:
+            server.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            os.killpg(server.pid, signal.SIGKILL)
+    server.wait()
+
+# Let the reader finish the last messages
+reader.join(timeout=5)
+```
+
+Run the server from a stable working directory, not from a temporary one that you delete afterwards, and pass absolute paths in `file_path`. This matters most on Windows, where a directory cannot be deleted while a running process uses it as its working directory. The installed `content-core.exe` is a launcher that runs Python in a child process, so terminating only the launcher may leave that directory in use for a while.
+
 ## Troubleshooting
 
 **"Unexpected token" errors in Claude Desktop:**
@@ -201,6 +256,9 @@ content-core mcp
 # Or with uvx
 uvx content-core mcp
 ```
+
+**`PermissionError` when deleting a temporary directory on Windows:**
+- The server may still be running with that directory as its working directory. See [Stopping the Server](#stopping-the-server).
 
 **Audio/video extraction failing:**
 - Verify `OPENAI_API_KEY` is set and has sufficient credits.
