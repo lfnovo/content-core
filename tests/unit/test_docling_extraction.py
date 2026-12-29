@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import signal
+import sys
 import threading
 import time
 from unittest.mock import MagicMock, patch
@@ -12,6 +13,7 @@ import pytest
 
 from content_core.common.exceptions import ConfigurationError, FileOperationError
 from content_core.config import ContentCoreConfig
+from content_core.extraction import extract_content
 from content_core.processors.document.docling import extract_docling
 
 
@@ -336,3 +338,94 @@ class TestDoclingConversionFailure:
     async def test_missing_file_is_not_wrapped(self, mock_converter):
         with pytest.raises(FileNotFoundError):
             await self._extract(mock_converter, FileNotFoundError("/fake/doc.pdf"))
+
+
+class TestDoclingWithoutOcrEngine:
+    """On Docling's own OCR selection and document: mocks would hide a change in them."""
+
+    @pytest.fixture
+    def convert(self, monkeypatch):
+        """Make conversions return ``text``, with or without an OCR engine."""
+        auto_ocr = pytest.importorskip("docling.models.stages.ocr.auto_ocr_model")
+        options = pytest.importorskip("docling.datamodel.pipeline_options")
+        accelerator = pytest.importorskip("docling.datamodel.accelerator_options")
+        document = pytest.importorskip("docling_core.types.doc.document")
+
+        def set_up(text="", engine=None, picture=False, ocr=True):
+            for name in ("ocrmac", "nemotron_ocr", "onnxruntime", "rapidocr", "easyocr"):
+                monkeypatch.setitem(sys.modules, name, None)
+            model = auto_ocr.OcrAutoModel(
+                enabled=ocr,
+                artifacts_path=None,
+                options=options.OcrAutoOptions(),
+                accelerator_options=accelerator.AcceleratorOptions(),
+            )
+            assert model._engine is None
+            model._engine = engine
+            doc = document.DoclingDocument(name="doc")
+            if text:
+                doc.add_text(label=document.DocItemLabel.TEXT, text=text)
+            if picture:
+                doc.add_picture()
+            converter = MagicMock()
+            converter.convert.return_value.document = doc
+            converter.initialized_pipelines = {"pdf": MagicMock(ocr_model=model)}
+            monkeypatch.setattr(
+                "content_core.processors.document.docling.DocumentConverter",
+                lambda **kwargs: converter,
+            )
+            return converter
+
+        return set_up
+
+    @pytest.fixture(params=["pdf", "png"])
+    def scan(self, request, tmp_path):
+        image = pytest.importorskip("PIL.Image")
+        path = tmp_path / f"scan.{request.param}"
+        image.new("RGB", (100, 100), "white").save(path)
+        return str(path)
+
+    @pytest.mark.parametrize("engine", ["docling", "auto"])
+    async def test_no_text_raises(self, convert, scan, engine):
+        convert()
+        with pytest.raises(ConfigurationError) as error:
+            await extract_content(
+                file_path=scan, config=ContentCoreConfig(document_engine=engine)
+            )
+        assert scan in str(error.value)
+        assert 'pip install "docling[rapidocr]"' in str(error.value)
+
+    @pytest.mark.parametrize("fmt", ["markdown", "html", "json"])
+    @pytest.mark.parametrize("picture", [False, True])
+    async def test_no_text_raises_in_every_format(self, convert, fmt, picture):
+        """HTML, JSON and the placeholder of a picture are output without content."""
+        convert(picture=picture)
+        with pytest.raises(ConfigurationError):
+            await extract_docling(
+                "/fake/scan.pdf", ContentCoreConfig(docling_output_format=fmt)
+            )
+
+    async def test_text_layer_needs_no_engine(self, convert):
+        convert(text="From the text layer")
+        result = await extract_docling("/fake/doc.pdf", ContentCoreConfig())
+        assert result.content == "From the text layer"
+
+    async def test_ocr_that_finds_no_text_returns_empty(self, convert):
+        convert(engine=MagicMock())
+        result = await extract_docling("/fake/scan.pdf", ContentCoreConfig())
+        assert result.content == ""
+
+    @pytest.mark.parametrize("model_enabled", [False, True])
+    async def test_ocr_turned_off_returns_empty(self, convert, model_enabled):
+        """Docling's own default leaves OCR on for images: the setting decides."""
+        convert(ocr=model_enabled)
+        result = await extract_docling(
+            "/fake/scan.png", ContentCoreConfig(docling_ocr=False)
+        )
+        assert result.content == ""
+
+    async def test_format_without_ocr_returns_empty(self, convert):
+        converter = convert()
+        converter.initialized_pipelines = {"docx": MagicMock(spec=[])}
+        result = await extract_docling("/fake/blank.docx", ContentCoreConfig())
+        assert result.content == ""
