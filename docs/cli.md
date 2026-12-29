@@ -175,7 +175,7 @@ content-core config delete llm_provider
 | `firecrawl_wait_for` | Wait time in ms before extraction | `3000` |
 | `llm_model` | LLM model for summarization | `gpt-5.4-mini` |
 | `llm_provider` | LLM provider | `openai` |
-| `stt_model` | Speech-to-text model | `whisper-1` |
+| `stt_model` | Speech-to-text model | `gpt-transcribe` |
 | `stt_provider` | Speech-to-text provider | `openai` |
 | `stt_timeout` | STT API timeout in seconds | `3600` |
 | `summary_model` | Override LLM model for summarization | — |

@@ -140,7 +140,7 @@ Located in `src/content_core/processors/media/`.
 ### Audio
 
 - File: `media/audio.py`
-- Transcribes audio files using speech-to-text (default: OpenAI Whisper)
+- Transcribes audio files using speech-to-text (default: OpenAI `gpt-transcribe`)
 - Supported formats: MP3, WAV, M4A, FLAC, OGG
 - Uses ffmpeg/ffprobe for duration detection and segment splitting (stream copy, no re-encoding)
 - Features:
