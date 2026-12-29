@@ -1,0 +1,39 @@
+src/content_core/config.py
+  s_fbc17dfd3b88b6::t_527cdfeac0543d 5
+.github/workflows/test.yml
+  s_fbc17dfd3b88b6::t_527cdfeac0543d 14,17
+.maintainer/release/test-matrix.md
+  s_fbc17dfd3b88b6::t_527cdfeac0543d 8
+.github/workflows/publish.yml
+  s_fbc17dfd3b88b6::t_527cdfeac0543d 22
+AGENTS.md
+  s_fbc17dfd3b88b6::t_527cdfeac0543d 19
+.github/workflows/package.yml
+  s_fbc17dfd3b88b6::t_527cdfeac0543d 20-22,33,119-121
+CONTRIBUTING.md
+  s_fbc17dfd3b88b6::t_527cdfeac0543d 31
+.python-version
+  s_fbc17dfd3b88b6::t_527cdfeac0543d 1
+pyproject.toml
+  s_fbc17dfd3b88b6::t_527cdfeac0543d 10,28-29
+CHANGELOG.md
+  s_fbc17dfd3b88b6::t_e44cf97bd9aaae 11,14,26
+uv.lock
+  s_fbc17dfd3b88b6::t_e0195026320b11 3,7-11,20,52,224,226,229,803,833,863,913,916,1020,1053-1054,1057,1060-1061,1067,1070,1073-1076,1079-1080,1083,1086,1089,1097-1100,1207-1208,1239,1241,1258,1324,1327,1338,1503,1886-1887,2011-2023,2034-2045,2057,2070,2324,3130-3132,3146-3147,3191-3193,3277-3278,3354,3393,3405,3435-3437,3449,3566,3683,3685-3686,3805,3820,3840,4209,4588,4765,4779,4783,4815,5161,5171-5173,5176,5249-5250,5324-5325,5359,5626,5665,5667,5738,5861
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d95a2b876b027e857f008df0e9a7e2536f0120b6",
+  "prompts": {},
+  "sessions": {
+    "s_fbc17dfd3b88b6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fda32b1-c413-4523-b0d7-048998a4662b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
