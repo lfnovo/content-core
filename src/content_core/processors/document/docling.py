@@ -4,6 +4,7 @@ Docling-based document extraction processor.
 
 import asyncio
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 from urllib.parse import urlsplit
@@ -42,7 +43,15 @@ except ImportError:
 # One conversion at a time: two at once abort the whole process on Apple GPUs,
 # where PyTorch cannot be used from several threads. A thread of its own also
 # keeps waiting conversions from filling the default executor.
-_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="docling")
+def _create_executor() -> None:
+    global _executor
+    _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="docling")
+
+
+_create_executor()
+if hasattr(os, "register_at_fork"):
+    # Threads do not survive a fork: the child would wait on the parent's forever.
+    os.register_at_fork(after_in_child=_create_executor)
 
 # Supported MIME types for Docling extraction
 DOCLING_SUPPORTED = {
@@ -159,6 +168,8 @@ async def extract_docling(source: str, config: ContentCoreConfig) -> ExtractionO
     if not source:
         raise ValueError("No input provided for Docling extraction.")
 
+    # A copy: the caller may change its config while this conversion waits its turn.
+    config = config.model_copy()
     output = await asyncio.get_event_loop().run_in_executor(
         _executor, _convert, source, config
     )

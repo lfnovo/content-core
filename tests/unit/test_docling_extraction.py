@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import signal
 import threading
 import time
 from unittest.mock import MagicMock, patch
@@ -221,13 +222,18 @@ class TestDoclingRunsOffTheEventLoop:
         assert threading.current_thread() not in threads.values()
 
     async def test_conversions_run_one_at_a_time(self, mock_converter):
-        """Two at once abort the process on Apple GPUs."""
+        """Two at once abort the process on Apple GPUs.
+
+        They share one thread, so the ones waiting hold no default executor thread.
+        """
+        threads = set()
         running = 0
         most_running = 0
         result = mock_converter.convert.return_value
 
         def convert(source):
             nonlocal running, most_running
+            threads.add(threading.current_thread())
             running += 1
             most_running = max(most_running, running)
             time.sleep(0.02)
@@ -245,6 +251,54 @@ class TestDoclingRunsOffTheEventLoop:
 
         assert mock_converter.convert.call_count == 4
         assert most_running == 1
+        assert len(threads) == 1
+
+    async def test_config_changed_while_waiting_is_ignored(self, mock_converter):
+        config = ContentCoreConfig(docling_output_format="markdown")
+        with patch(
+            "content_core.processors.document.docling.DocumentConverter",
+            return_value=mock_converter,
+        ):
+            release = threading.Event()
+            result = mock_converter.convert.return_value
+
+            def convert(source):
+                release.wait(5)
+                return result
+
+            mock_converter.convert.side_effect = convert
+            tasks = [
+                asyncio.create_task(extract_docling(f"/fake/{i}.pdf", config))
+                for i in range(2)
+            ]
+            await asyncio.sleep(0)
+            config.docling_output_format = "html"
+            release.set()
+            results = await asyncio.gather(*tasks)
+
+        for result in results:
+            assert result.content.startswith("# Markdown Content")
+            assert result.metadata["docling_format"] == "markdown"
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="needs os.fork")
+    def test_works_in_a_process_forked_after_a_conversion(self, mock_converter):
+        with patch(
+            "content_core.processors.document.docling.DocumentConverter",
+            return_value=mock_converter,
+        ):
+            asyncio.run(extract_docling("/fake/parent.pdf", ContentCoreConfig()))
+            pid = os.fork()
+            if pid == 0:
+                signal.signal(signal.SIGALRM, signal.SIG_DFL)
+                signal.alarm(5)  # ends the child if the conversion never runs
+                try:
+                    asyncio.run(extract_docling("/fake/child.pdf", ContentCoreConfig()))
+                except BaseException:
+                    os._exit(1)
+                os._exit(0)
+            _, status = os.waitpid(pid, 0)
+
+        assert status == 0
 
 
 class TestDoclingConversionFailure:
