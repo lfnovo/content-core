@@ -38,7 +38,7 @@ summary = await content_core.summarize(text, context="executive summary")
 summary = await content_core.summarize(text, context="action items")
 ```
 
-Empty or whitespace-only text raises `InvalidInputError` without calling the model. If the model returns no text, `summarize` raises `ExternalServiceError`.
+Empty or whitespace-only text raises `InvalidInputError` without calling the model. If the model returns no text, or only its reasoning, `summarize` raises `ExternalServiceError`.
 
 ## Extraction by Source Type
 
