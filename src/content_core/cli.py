@@ -119,7 +119,7 @@ def config():
       firecrawl_api_url    Firecrawl API URL
       firecrawl_proxy      Firecrawl proxy mode: auto, basic, stealth (default: auto)
       firecrawl_wait_for   Firecrawl wait time in ms before extraction (default: 3000)
-      llm_model            LLM model for summarization (default: gpt-4o-mini)
+      llm_model            LLM model for summarization (default: gpt-5.4-mini)
       llm_provider         LLM provider (default: openai)
       stt_model            Speech-to-text model (default: whisper-1)
       stt_provider         Speech-to-text provider (default: openai)
