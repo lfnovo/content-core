@@ -435,6 +435,7 @@ class TestDocxContent:
 # ---------------------------------------------------------------------------
 # pptx.py parsing, on real .pptx files written with python-pptx
 # ---------------------------------------------------------------------------
+from PIL import Image  # noqa: E402
 from pptx import Presentation as PowerPointPresentation  # noqa: E402
 from pptx.enum.shapes import MSO_SHAPE  # noqa: E402
 from pptx.util import Inches  # noqa: E402
@@ -498,6 +499,26 @@ class TestPptxContent:
         content = await extract_pptx_content(str(path))
 
         assert content == "\n# Slide 1\n\n\nIn a group\n\nOn the slide\n\nAfter them"
+
+    async def test_picture_in_the_title_placeholder_does_not_fail_the_deck(self, tmp_path):
+        # The picture takes the place of the title and has no `text`.
+        png = tmp_path / "logo.png"
+        Image.new("RGB", (10, 10), "red").save(png)
+        prs = PowerPointPresentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[5])
+        title = slide.shapes.title._element
+        picture = slide.shapes.add_picture(str(png), Inches(1), Inches(1))._element
+        picture.nvPicPr.nvPr.append(title.nvSpPr.nvPr.ph)
+        title.getparent().remove(title)
+        assert not hasattr(slide.shapes.title, "text")
+        box = slide.shapes.add_textbox(Inches(1), Inches(3), Inches(3), Inches(1))
+        box.text_frame.text = "Below the picture"
+        path = tmp_path / "deck.pptx"
+        prs.save(path)
+
+        content = await extract_pptx_content(str(path))
+
+        assert content == "\n# Slide 1\n\n\nBelow the picture"
 
 
 # ---------------------------------------------------------------------------

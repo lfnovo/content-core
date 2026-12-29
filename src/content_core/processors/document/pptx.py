@@ -57,8 +57,8 @@ async def extract_pptx_content(file_path):
             for slide_number, slide in enumerate(prs.slides, 1):
                 content.append(f"\n# Slide {slide_number}\n")
 
-                # Extract title
-                if slide.shapes.title:
+                # Extract title. The placeholder may hold a picture, which has no text.
+                if hasattr(slide.shapes.title, "text"):
                     content.append(f"## {slide.shapes.title.text}\n")
 
                 # Extract text from all shapes, groups and tables included
