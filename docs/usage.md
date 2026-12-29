@@ -78,9 +78,11 @@ result = await content_core.extract_content(file_path="report.pdf", config=confi
 
 A path that does not exist raises `FileNotFoundError`. An Office or OpenDocument file
 that cannot be read, or a document Docling fails to convert or export, raises
-`FileOperationError`. If Docling needs a package that is not installed, as `odfdo` for
-OpenDocument files, it raises `ConfigurationError`. A text document without text returns
-empty content; an empty spreadsheet still returns its sheet headings:
+`FileOperationError`. So does a scanned PDF (images and no text) read without Docling,
+because the `simple` engine does not do OCR. If Docling needs a package that is not
+installed, as `odfdo` for OpenDocument files, it raises `ConfigurationError`. A text
+document without text returns empty content; an empty spreadsheet still returns its sheet
+headings:
 
 ```python
 import content_core
