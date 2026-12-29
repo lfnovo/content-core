@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - A corrupt DOCX, XLSX, PPTX, ODT, ODS or ODP raises `FileOperationError` (#167). With the simple engine, the first three returned empty content, which looked like an empty document, and the OpenDocument ones raised an untyped error. An ODS sheet or ODP slide that cannot be read is still skipped with a warning, unless none can be read. A missing DOCX or PPTX raises `FileNotFoundError` instead of an error of the parsing library. A failed Docling conversion raises `FileOperationError` too, and `ConfigurationError` when a package Docling needs for the format is not installed, such as `odfdo` for OpenDocument.
+- A scanned PDF raises `FileOperationError` with the `simple` engine, and with `auto` when Docling is not installed (#178). It returned empty content, the same as a blank PDF. The message says that the file needs OCR and how to install Docling; a PDF with neither text nor images still returns empty content.
 - Docling JSON output (`docling_output_format="json"`) works. It called a method `DoclingDocument` does not have, so it always failed (#167).
 - DOCX extraction keeps tables, as markdown tables in their place in the document, and the text of hyperlinks, written as `[text](url)`. Tables were left out entirely, and a linked phrase disappeared from its paragraph.
 - PPTX extraction keeps the text of grouped shapes, nested groups included, and of slide tables, written as markdown tables. Only shapes with text of their own were read, so both were lost.
