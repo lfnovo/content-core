@@ -173,7 +173,7 @@ content-core config delete llm_provider
 | `firecrawl_api_url` | Firecrawl API URL | `https://api.firecrawl.dev` |
 | `firecrawl_proxy` | Firecrawl proxy mode (`auto`, `basic`, `stealth`) | `auto` |
 | `firecrawl_wait_for` | Wait time in ms before extraction | `3000` |
-| `llm_model` | LLM model for summarization | `gpt-4o-mini` |
+| `llm_model` | LLM model for summarization | `gpt-5.4-mini` |
 | `llm_provider` | LLM provider | `openai` |
 | `stt_model` | Speech-to-text model | `whisper-1` |
 | `stt_provider` | Speech-to-text provider | `openai` |
