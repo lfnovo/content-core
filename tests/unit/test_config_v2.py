@@ -89,7 +89,7 @@ class TestDefaults:
 
     def test_stt_model_default(self):
         cfg = ContentCoreConfig()
-        assert cfg.stt_model == "whisper-1"
+        assert cfg.stt_model == "gpt-transcribe"
 
     def test_stt_timeout_default(self):
         cfg = ContentCoreConfig()
