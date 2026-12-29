@@ -583,16 +583,36 @@ INPUT_CONTENT = Path(__file__).parent.parent / "input_content"
 OFFICE_EXTENSIONS = ["docx", "xlsx", "pptx", "odt", "ods", "odp"]
 
 
-def _fixture_with_content_xml(path, change):
-    """Copy the OpenDocument fixture of the same extension, changing its content.xml."""
+def _fixture_with_part(path, part, data_or_change):
+    """Copy the OpenDocument fixture of the same extension, replacing or adding ``part``."""
+    seen = False
     with (
         zipfile.ZipFile(INPUT_CONTENT / f"file{path.suffix}") as source,
         zipfile.ZipFile(path, "w") as target,
     ):
         for name in source.namelist():
             data = source.read(name)
-            target.writestr(name, change(data) if name == "content.xml" else data)
+            if name == part:
+                data = data_or_change(data) if callable(data_or_change) else data_or_change
+                seen = True
+            elif name == "META-INF/manifest.xml" and part not in source.namelist():
+                entry = (
+                    f'<manifest:file-entry manifest:full-path="{part}"'
+                    ' manifest:media-type="text/xml"/></manifest:manifest>'
+                ).encode("utf-8")
+                data = data.replace(b"</manifest:manifest>", entry)
+            target.writestr(name, data)
+        if not seen:
+            target.writestr(
+                part,
+                data_or_change(b"") if callable(data_or_change) else data_or_change,
+            )
     return path
+
+
+def _fixture_with_content_xml(path, change):
+    """Copy the OpenDocument fixture of the same extension, changing its content.xml."""
+    return _fixture_with_part(path, "content.xml", change)
 
 
 class TestUnreadableOfficeFile:
@@ -625,6 +645,32 @@ class TestUnreadableOfficeFile:
                 file_path=str(path), config=ContentCoreConfig(document_engine="simple")
             )
         assert capsys.readouterr().out == ""
+
+    @pytest.mark.parametrize("part", ["styles.xml", "meta.xml", "settings.xml"])
+    @pytest.mark.parametrize("extension", ["odt", "ods", "odp"])
+    async def test_damaged_opendocument_unused_part_is_silent(
+        self, tmp_path, capsys, extension, part
+    ):
+        """A damaged styles/meta/settings part must not print XML to stdout or drop content."""
+        baseline = await extract_content(
+            file_path=str(INPUT_CONTENT / f"file.{extension}"),
+            config=ContentCoreConfig(document_engine="simple"),
+        )
+        capsys.readouterr()
+
+        broken_settings = b'<?xml version="1.0" encoding="UTF-8"?><office:document-settings'
+        path = _fixture_with_part(
+            tmp_path / f"bad-{part}-{extension}.{extension}",
+            part,
+            (lambda data: data[: len(data) // 2]) if part != "settings.xml" else broken_settings,
+        )
+
+        result = await extract_content(
+            file_path=str(path), config=ContentCoreConfig(document_engine="simple")
+        )
+
+        assert capsys.readouterr().out == ""
+        assert result.content == baseline.content
 
     @pytest.mark.parametrize("extension", ["odt", "ods"])
     async def test_prefix_odfpy_would_declare_still_raises(self, tmp_path, extension):
