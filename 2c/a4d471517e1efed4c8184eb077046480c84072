@@ -1,0 +1,25 @@
+.github/workflows/publish.yml
+  s_fbc17dfd3b88b6::t_561d918a93a413 20,25-27,30
+.github/workflows/test.yml
+  s_fbc17dfd3b88b6::t_561d918a93a413 18,21,26-28,32,46
+.github/workflows/create-tag.yml
+  s_fbc17dfd3b88b6::t_561d918a93a413 19
+.github/workflows/package.yml
+  s_fbc17dfd3b88b6::t_561d918a93a413 25,28,33-35,37,148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2ca4d471517e1efed4c8184eb077046480c84072",
+  "prompts": {},
+  "sessions": {
+    "s_fbc17dfd3b88b6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9fda32b1-c413-4523-b0d7-048998a4662b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
