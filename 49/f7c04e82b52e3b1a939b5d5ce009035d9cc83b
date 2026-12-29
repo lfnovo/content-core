@@ -1,0 +1,53 @@
+.github/workflows/create-tag.yml
+  s_7b77d38c316f84::t_ab2eceba5f7684 19
+.github/workflows/package.yml
+  s_7b77d38c316f84::t_c5ead58536ebb6 25,28,33-35,37,148
+.github/workflows/publish.yml
+  s_7b77d38c316f84::t_19b09b041dd48c 20,25-27,30
+.github/workflows/test.yml
+  s_7b77d38c316f84::t_a8b3c981672ed9 16-18,21,24,29-31,35,38,49
+.maintainer/profile.toml
+  s_7b77d38c316f84::t_e81a188e40894e 69
+CHANGELOG.md
+  s_7b77d38c316f84::t_829aae149c0def 31,34
+docs/cli.md
+  s_7b77d38c316f84::t_033b462a982216 68
+docs/mcp.md
+  s_7b77d38c316f84::t_0db43d49d3e376 131
+docs/processors.md
+  s_7b77d38c316f84::t_bc65c88aacdb30 116-117
+docs/usage.md
+  s_7b77d38c316f84::t_4dfcd893f5aac7 41-42
+src/content_core/cli.py
+  s_7b77d38c316f84::t_112dc827661dbb 283,286
+src/content_core/content/summary/core.py
+  s_7b77d38c316f84::t_15ec913934da47 4,39-48,57-58
+src/content_core/mcp/server.py
+  s_7b77d38c316f84::t_b0f28728e085a6 115
+src/content_core/processors/document/pptx.py
+  s_7b77d38c316f84::t_c4e8e11038b4de 5,33-35,38,60-61
+src/content_core/processors/document/xlsx.py
+  s_7b77d38c316f84::t_69a90b3a931970 18-25
+src/content_core/templated_message.py
+  s_7b77d38c316f84::t_e1f51c0ddfd1d5 32-34
+tests/unit/test_office_extraction.py
+  s_7b77d38c316f84::t_1d3b320756b3d9 438,440,480-497,499-517,519-526,528-578
+tests/unit/test_summary.py
+  s_7b77d38c316f84::t_ae590122643e11 1-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "49f7c04e82b52e3b1a939b5d5ce009035d9cc83b",
+  "prompts": {},
+  "sessions": {
+    "s_7b77d38c316f84": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0e225494-8428-410b-89d5-4fb021f0b050",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
