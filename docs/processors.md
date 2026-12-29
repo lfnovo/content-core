@@ -87,6 +87,7 @@ The `document_engine` setting controls document processing. When set to `auto` (
 - Features:
   - Automatic table detection and conversion to markdown
   - Text cleaning (ligatures, whitespace, hyphenation normalization)
+  - Words separated only by a gap, with no space character, as in many LaTeX papers, are kept apart when the gap is wider than 0.15 of the font size. Text with widely spaced letters can come out with spaces inside words, and a number whose thousands are separated only by a gap comes out as `98 452`
 - Does not do OCR. A PDF with images and no text on any page, such as a scan, raises `FileOperationError`; use Docling for those. A PDF with neither text nor images returns empty content, and pages that are only images are left out when other pages have text
 
 ### EPUB

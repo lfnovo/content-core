@@ -189,3 +189,59 @@ class TestPdfWithoutTextLayer:
         path = _write_pdf(tmp_path / "mixed.pdf", *pages)
         result = await extract_pdf_file(path, ContentCoreConfig())
         assert result.content == "Page text"
+
+
+def _text(x, y, size, operator):
+    return b"BT /F1 %d Tf %d %d Td %s ET\n" % (size, x, y, operator)
+
+
+# In a TJ array, -180 moves the next string right by 0.18 of the font size: a gap
+# with no space character, just above WORD_GAP_RATIO so that raising it to 0.2 fails.
+GAPS = b"[(Strong) -180 (tensile) -180 (stress)] TJ"
+SPACED_LETTERS = b"[(S) -180 (t) -180 (r) -180 (o) -180 (n) -180 (g)] TJ"
+
+
+class TestPdfWordSpacing:
+    async def _extract(self, tmp_path, content):
+        path = _write_pdf(tmp_path / "words.pdf", content)
+        result = await extract_content(
+            file_path=path, config=ContentCoreConfig(document_engine="simple")
+        )
+        return result.content
+
+    @pytest.mark.parametrize("size", [6, 9, 11, 24])
+    async def test_words_separated_only_by_gaps(self, tmp_path, size):
+        content = await self._extract(tmp_path, _text(72, 700, size, GAPS))
+        assert content == "Strong tensile stress"
+
+    @pytest.mark.parametrize("size", [6, 9, 11, 24])
+    async def test_widely_spaced_characters_are_split(self, tmp_path, size):
+        """The documented cost of the ratio: these gaps look like word gaps."""
+        content = await self._extract(tmp_path, _text(72, 700, size, SPACED_LETTERS))
+        assert content == "S t r o n g"
+
+    async def test_table_cells_with_words_separated_only_by_gaps(self, tmp_path):
+        grid = b"".join(
+            b"%d %d 150 20 re S\n" % (x, y) for x in (72, 222) for y in (680, 700)
+        )
+        content = await self._extract(
+            tmp_path,
+            grid
+            + _text(76, 706, 9, GAPS)
+            + _text(226, 706, 9, b"(Value) Tj")
+            + _text(76, 686, 9, b"[(Peak) -180 (load)] TJ")
+            + _text(226, 686, 9, b"(12) Tj"),
+        )
+        table = content.split("[Table 1 from page 1]")[1]
+        assert "| Strong tensile stress | Value |" in table
+        assert "| Peak load | 12 |" in table
+
+    @pytest.mark.parametrize("size", [6, 9, 11, 24])
+    @pytest.mark.parametrize(
+        "operator",
+        [b"(Normal word spacing) Tj", b"[(Nor) -100 (mal word) 80 ( spacing)] TJ"],
+        ids=["spaces", "spaces-and-kerning"],
+    )
+    async def test_normal_spacing_is_unchanged(self, tmp_path, size, operator):
+        content = await self._extract(tmp_path, _text(72, 700, size, operator))
+        assert content == "Normal word spacing"
