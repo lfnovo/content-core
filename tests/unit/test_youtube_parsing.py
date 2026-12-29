@@ -69,6 +69,12 @@ class TestExtractYoutubeId:
         )
         assert result == "dQw4w9WgXcQ"
 
+    async def test_music_url_with_playlist(self):
+        result = await _extract_youtube_id(
+            "https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RDAMVMdQw4w9WgXcQ"
+        )
+        assert result == "dQw4w9WgXcQ"
+
     async def test_non_youtube_url_returns_none(self):
         result = await _extract_youtube_id("https://example.com")
         assert result is None
