@@ -195,9 +195,10 @@ def _text(x, y, size, operator):
     return b"BT /F1 %d Tf %d %d Td %s ET\n" % (size, x, y, operator)
 
 
-# In a TJ array, -250 moves the next string right by 0.25 of the font size: a gap
-# between words with no space character.
-GAPS = b"[(Strong) -250 (tensile) -250 (stress)] TJ"
+# In a TJ array, -180 moves the next string right by 0.18 of the font size: a gap
+# with no space character, just above WORD_GAP_RATIO so that raising it to 0.2 fails.
+GAPS = b"[(Strong) -180 (tensile) -180 (stress)] TJ"
+SPACED_LETTERS = b"[(S) -180 (t) -180 (r) -180 (o) -180 (n) -180 (g)] TJ"
 
 
 class TestPdfWordSpacing:
@@ -213,6 +214,12 @@ class TestPdfWordSpacing:
         content = await self._extract(tmp_path, _text(72, 700, size, GAPS))
         assert content == "Strong tensile stress"
 
+    @pytest.mark.parametrize("size", [6, 9, 11, 24])
+    async def test_widely_spaced_characters_are_split(self, tmp_path, size):
+        """The documented cost of the ratio: these gaps look like word gaps."""
+        content = await self._extract(tmp_path, _text(72, 700, size, SPACED_LETTERS))
+        assert content == "S t r o n g"
+
     async def test_table_cells_with_words_separated_only_by_gaps(self, tmp_path):
         grid = b"".join(
             b"%d %d 150 20 re S\n" % (x, y) for x in (72, 222) for y in (680, 700)
@@ -222,7 +229,7 @@ class TestPdfWordSpacing:
             grid
             + _text(76, 706, 9, GAPS)
             + _text(226, 706, 9, b"(Value) Tj")
-            + _text(76, 686, 9, b"[(Peak) -250 (load)] TJ")
+            + _text(76, 686, 9, b"[(Peak) -180 (load)] TJ")
             + _text(226, 686, 9, b"(12) Tj"),
         )
         table = content.split("[Table 1 from page 1]")[1]
