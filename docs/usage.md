@@ -307,7 +307,7 @@ Content Core uses [Esperanto](https://github.com/lfnovo/esperanto) as a unified 
 
 | Provider | LLM | STT | API Key |
 |----------|-----|-----|---------|
-| `openai` (default) | GPT-4o, GPT-4o-mini, etc. | Whisper | `OPENAI_API_KEY` |
+| `openai` (default) | GPT-4o, GPT-4o-mini, etc. | `gpt-transcribe` (default), etc. | `OPENAI_API_KEY` |
 | `anthropic` | Claude Sonnet, Claude Opus, etc. | — | `ANTHROPIC_API_KEY` |
 | `google` | Gemini models | — | `GOOGLE_API_KEY` |
 | `groq` | LLaMA, Mixtral, etc. | Whisper | `GROQ_API_KEY` |
