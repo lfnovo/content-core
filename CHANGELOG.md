@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Chart sheets, unclassified shapes and pictures in a title placeholder no longer fail the whole Office file (#169). XLSX: a chart sheet is skipped with a warning and the worksheets are read; a workbook with only chart sheets still raises `FileOperationError`. PPTX: a deck is read when a picture fills a title placeholder or python-pptx cannot classify a shape, and that shape's text is kept.
 - PDFs whose words are separated by narrow gaps instead of space characters, such as many LaTeX papers, keep the spaces between words with the `simple` engine, in the text and in tables (#193). They came out glued together, like `Strongtensilestresscanbe`. Text with widely spaced letters, such as some justified Chinese, can now get more spaces between characters, and a number whose thousands are separated only by a gap now reads `98 452` instead of `98452`.
 
+### Security
+- Importing Content Core no longer turns off HTTPS certificate verification for `urllib` in the whole process (#202). Any request your application made with `urllib` and the default context accepted invalid certificates, and so did `pytubefix`, the fallback for YouTube transcripts. On a Python without root certificates, these requests now fail with `CERTIFICATE_VERIFY_FAILED`; set `SSL_CERT_FILE` to a bundle, such as the one `python -m certifi` prints. When both ways to read a YouTube transcript fail, the error message now has both failures, and a certificate failure is no longer retried.
+
 ## [2.3.0] - 2026-11-07
 
 ### Added
