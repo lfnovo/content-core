@@ -127,6 +127,7 @@ The `document_engine` setting controls document processing. When set to `auto` (
 - Supports PDF, DOCX, PPTX, XLSX, Markdown, AsciiDoc, HTML, CSV, and images
 - Configurable output format: markdown (default), HTML, or JSON
 - Provides richer structural parsing than the simple engine
+- Converts one document at a time per process, in a thread of its own: concurrent Docling extractions wait for each other, and other extractions keep running
 
 ## Media Processors
 

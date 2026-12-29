@@ -1,6 +1,10 @@
 """Unit tests for content_core.processors.document.docling."""
 
+import asyncio
 import json
+import os
+import threading
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -8,6 +12,15 @@ import pytest
 from content_core.common.exceptions import ConfigurationError, FileOperationError
 from content_core.config import ContentCoreConfig
 from content_core.processors.document.docling import extract_docling
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings(monkeypatch, tmp_path):
+    """Keep the developer's CCORE_* env vars and config file out."""
+    for var in list(os.environ):
+        if var.startswith("CCORE_"):
+            monkeypatch.delenv(var)
+    monkeypatch.setattr("content_core.config.CONFIG_FILE", tmp_path / "config.toml")
 
 
 @pytest.fixture
@@ -170,6 +183,68 @@ class TestExtractDocling:
             assert pipeline_call_kwargs["do_formula_enrichment"] == config.docling_formulas
             assert pipeline_call_kwargs["do_picture_description"] is True
             assert pipeline_call_kwargs["do_chart_extraction"] is True
+
+
+class TestDoclingRunsOffTheEventLoop:
+    @pytest.mark.parametrize("fmt,method", [
+        ("markdown", "export_to_markdown"),
+        ("html", "export_to_html"),
+        ("json", "export_to_dict"),
+    ])
+    async def test_no_step_runs_on_the_event_loop(
+        self, mock_converter, mock_document, fmt, method
+    ):
+        threads = {}
+
+        def record(step, value):
+            def call(*args, **kwargs):
+                threads[step] = threading.current_thread()
+                return value
+
+            return call
+
+        mock_converter.convert.side_effect = record(
+            "convert", mock_converter.convert.return_value
+        )
+        getattr(mock_document, method).side_effect = record(
+            "export", {} if fmt == "json" else "content"
+        )
+        with patch(
+            "content_core.processors.document.docling.DocumentConverter",
+            side_effect=record("build", mock_converter),
+        ):
+            await extract_docling(
+                "/fake/doc.pdf", ContentCoreConfig(docling_output_format=fmt)
+            )
+
+        assert set(threads) == {"build", "convert", "export"}
+        assert threading.current_thread() not in threads.values()
+
+    async def test_conversions_run_one_at_a_time(self, mock_converter):
+        """Two at once abort the process on Apple GPUs."""
+        running = 0
+        most_running = 0
+        result = mock_converter.convert.return_value
+
+        def convert(source):
+            nonlocal running, most_running
+            running += 1
+            most_running = max(most_running, running)
+            time.sleep(0.02)
+            running -= 1
+            return result
+
+        mock_converter.convert.side_effect = convert
+        with patch(
+            "content_core.processors.document.docling.DocumentConverter",
+            return_value=mock_converter,
+        ):
+            await asyncio.gather(
+                *(extract_docling(f"/fake/{i}.pdf", ContentCoreConfig()) for i in range(4))
+            )
+
+        assert mock_converter.convert.call_count == 4
+        assert most_running == 1
 
 
 class TestDoclingConversionFailure:

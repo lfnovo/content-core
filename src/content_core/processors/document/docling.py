@@ -2,7 +2,9 @@
 Docling-based document extraction processor.
 """
 
+import asyncio
 import json
+from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 from urllib.parse import urlsplit
 
@@ -36,6 +38,11 @@ except ImportError:
 
         def convert(self, source: str):
             raise ImportError(DOCLING_MISSING_MESSAGE)
+
+# One conversion at a time: two at once abort the whole process on Apple GPUs,
+# where PyTorch cannot be used from several threads. A thread of its own also
+# keeps waiting conversions from filling the default executor.
+_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="docling")
 
 # Supported MIME types for Docling extraction
 DOCLING_SUPPORTED = {
@@ -100,8 +107,12 @@ def _picture_description_api_options(
     )
 
 
-async def extract_docling(source: str, config: ContentCoreConfig) -> ExtractionOutput:
-    """Extract content using Docling."""
+def _convert(source: str, config: ContentCoreConfig) -> str:
+    """Convert ``source`` and return it in the configured output format.
+
+    Loading the models, converting and exporting all block, so
+    ``extract_docling`` runs this off the event loop (D-004).
+    """
     if DOCLING_AVAILABLE and PdfPipelineOptions is not None:
         pipeline_kwargs = {}
         api_vision_options = None
@@ -125,18 +136,14 @@ async def extract_docling(source: str, config: ContentCoreConfig) -> ExtractionO
     else:
         converter = DocumentConverter()
 
-    if not source:
-        raise ValueError("No input provided for Docling extraction.")
-
     fmt = config.docling_output_format
     try:
         doc = converter.convert(source).document
         if fmt == "html":
-            output = doc.export_to_html()
-        elif fmt == "json":
-            output = json.dumps(doc.export_to_dict(), ensure_ascii=False)
-        else:
-            output = doc.export_to_markdown()
+            return doc.export_to_html()
+        if fmt == "json":
+            return json.dumps(doc.export_to_dict(), ensure_ascii=False)
+        return doc.export_to_markdown()
     except FileNotFoundError:
         raise
     except ImportError as e:
@@ -146,9 +153,18 @@ async def extract_docling(source: str, config: ContentCoreConfig) -> ExtractionO
     except Exception as e:
         raise FileOperationError(f"Docling extraction failed for {source}: {e}") from e
 
+
+async def extract_docling(source: str, config: ContentCoreConfig) -> ExtractionOutput:
+    """Extract content using Docling."""
+    if not source:
+        raise ValueError("No input provided for Docling extraction.")
+
+    output = await asyncio.get_event_loop().run_in_executor(
+        _executor, _convert, source, config
+    )
     return ExtractionOutput(
         content=output,
         source_type="file",
         identified_type="",
-        metadata={"docling_format": fmt},
+        metadata={"docling_format": config.docling_output_format},
     )
