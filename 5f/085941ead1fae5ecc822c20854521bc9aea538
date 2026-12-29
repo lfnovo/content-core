@@ -1,0 +1,19 @@
+.maintainer/profile.toml
+  s_eb6d3ddd219c37::t_eddd2fd4b05f24 69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f085941ead1fae5ecc822c20854521bc9aea538",
+  "prompts": {},
+  "sessions": {
+    "s_eb6d3ddd219c37": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "36d77e5b-536a-45f8-b0aa-be4efd6a4998",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
