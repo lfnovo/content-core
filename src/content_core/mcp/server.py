@@ -1,6 +1,5 @@
 """Content Core MCP Server — extract and summarize content."""
 import re
-from importlib.metadata import PackageNotFoundError, version
 from typing import get_args
 
 from fastmcp import FastMCP
@@ -8,6 +7,7 @@ from fastmcp.exceptions import ToolError
 from loguru import logger
 
 from content_core.common.types import DocumentEngine, UrlEngine
+from content_core.common.version import package_version
 from content_core.logging import configure_logging
 
 VALID_URL_ENGINES = frozenset(get_args(UrlEngine))
@@ -24,14 +24,7 @@ _API_KEY_ERROR = re.compile(
 )
 
 
-def _package_version() -> str:
-    try:
-        return version("content-core")
-    except PackageNotFoundError:
-        return "0.0.0"
-
-
-mcp = FastMCP("Content Core", version=_package_version())
+mcp = FastMCP("Content Core", version=package_version())
 
 
 @mcp.tool
