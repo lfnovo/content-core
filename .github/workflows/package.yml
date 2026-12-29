@@ -17,6 +17,9 @@ on:
 jobs:
   package:
     runs-on: ubuntu-latest
+    env:
+      # Validate on the oldest supported version; uv would follow .python-version.
+      UV_PYTHON: "3.11"
 
     outputs:
       artifact-name: ${{ steps.artifact.outputs.name }}
@@ -27,7 +30,7 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v7
       with:
-        python-version: "3.10"
+        python-version: "3.11"
 
     - name: Install uv
       uses: astral-sh/setup-uv@v10.4.2  # no major tags since v8
@@ -113,18 +116,9 @@ jobs:
         RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
       run: |
         python - <<'PY'
-        import glob, os, pathlib, re, sys
+        import glob, os, pathlib, re, sys, tomllib
 
-        # tomllib is 3.11+, this job runs on 3.10 - read the [project] version directly.
-        text = pathlib.Path("pyproject.toml").read_text()
-        project = re.split(r"(?m)^\[", text)
-        section = next((s for s in project if s.startswith("project]")), None)
-        if section is None:
-            sys.exit("no [project] section in pyproject.toml")
-        found = re.search(r'(?m)^version\s*=\s*"([^"]+)"', section)
-        if not found:
-            sys.exit("no version key in [project] section of pyproject.toml")
-        expected = found.group(1)
+        expected = tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"]
 
         wheels = glob.glob("dist/content_core-*.whl")
         if len(wheels) != 1:

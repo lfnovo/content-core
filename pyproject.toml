@@ -7,7 +7,7 @@ homepage = "https://github.com/lfnovo/content-core"
 authors = [
     { name = "LUIS NOVO", email = "lfnovo@gmail.com" }
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "aiohttp>=3.14.3",
     "bs4>=0.0.2",
@@ -25,16 +25,13 @@ dependencies = [
     "readability-lxml>=0.8.4.1",
     "firecrawl-py>=4.13.0",
     # Not imported by content-core: pdfplumber and python-pptx pull it in. Kept
-    # only as a security floor. Pillow 13 needs Python 3.11+, so 3.10 stays on
-    # 12.3.0 and remains exposed to the advisories fixed only in 13.0.0.
-    "pillow>=13.0.0; python_version >= '3.11'",
-    "pillow>=12.3.0; python_version < '3.11'",
+    # only as a security floor.
+    "pillow>=13.0.0",
     "pytubefix>=10.0.0",
     "fastmcp>=3.0.0",
     "tenacity>=9.0.0",
     "markdownify>=0.14.0",
     "pydantic-settings>=2.14.2",
-    "tomli>=2.0; python_version < '3.11'",
     "click>=8.3.3",
     "odfpy>=1.4.1",
     "defusedxml>=0.7.1",

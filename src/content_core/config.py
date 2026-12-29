@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import tomllib
 from pathlib import Path
 from typing import Annotated, Any, Literal, Optional, Tuple, Type, get_args, get_origin
 
@@ -9,11 +10,6 @@ from pydantic import Field, TypeAdapter, ValidationError
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 from content_core.common.types import DocumentEngine, UrlEngine
-
-try:
-    import tomllib
-except ModuleNotFoundError:
-    import tomli as tomllib  # type: ignore
 
 
 CONFIG_DIR = Path.home() / ".content-core"
