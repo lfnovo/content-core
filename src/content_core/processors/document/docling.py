@@ -11,7 +11,10 @@ from urllib.parse import urlsplit
 
 from content_core.common.exceptions import ConfigurationError, FileOperationError
 from content_core.config import ContentCoreConfig
-from content_core.common.messages import DOCLING_MISSING_MESSAGE
+from content_core.common.messages import (
+    DOCLING_MISSING_MESSAGE,
+    OCR_ENGINE_MISSING_MESSAGE,
+)
 from content_core.common.state import ExtractionOutput
 from content_core.logging import logger
 
@@ -116,6 +119,25 @@ def _picture_description_api_options(
     )
 
 
+def _ocr_engine_missing(converter: "DocumentConverter") -> bool:
+    """Whether Docling looked for an OCR engine and found none it can use.
+
+    Docling only logs it, and the conversion still succeeds. It keeps the engine
+    it picked in a private attribute. Checking which packages are installed
+    instead would repeat its selection rules here. A format that needs no OCR,
+    such as DOCX, has no ``ocr_model``.
+    """
+    models = (
+        getattr(pipeline, "ocr_model", None)
+        for pipeline in converter.initialized_pipelines.values()
+    )
+    return any(
+        model.enabled and getattr(model, "_engine", model) is None
+        for model in models
+        if model is not None
+    )
+
+
 def _convert(source: str, config: ContentCoreConfig) -> str:
     """Convert ``source`` and return it in the configured output format.
 
@@ -148,12 +170,19 @@ def _convert(source: str, config: ContentCoreConfig) -> str:
     fmt = config.docling_output_format
     try:
         doc = converter.convert(source).document
+        # The document's text and not the output: HTML and JSON are never empty.
+        if (
+            config.docling_ocr
+            and _ocr_engine_missing(converter)
+            and not doc.export_to_markdown(image_placeholder="").strip()
+        ):
+            raise ConfigurationError(OCR_ENGINE_MISSING_MESSAGE.format(source=source))
         if fmt == "html":
             return doc.export_to_html()
         if fmt == "json":
             return json.dumps(doc.export_to_dict(), ensure_ascii=False)
         return doc.export_to_markdown()
-    except FileNotFoundError:
+    except (FileNotFoundError, ConfigurationError):
         raise
     except ImportError as e:
         # Docling is installed, but a package it needs for this format is not

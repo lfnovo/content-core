@@ -82,9 +82,10 @@ A path that does not exist raises `FileNotFoundError`. An Office or OpenDocument
 that cannot be read, or a document Docling fails to convert or export, raises
 `FileOperationError`. So does a scanned PDF (images and no text) read without Docling,
 because the `simple` engine does not do OCR. If Docling needs a package that is not
-installed, as `odfdo` for OpenDocument files, it raises `ConfigurationError`. A text
-document without text returns empty content; an empty spreadsheet still returns its sheet
-headings:
+installed, as `odfdo` for OpenDocument files, it raises `ConfigurationError`. It raises
+the same error for a document without text, such as a scan, when `docling_ocr` is on and
+Docling finds no OCR engine. A text document without text returns empty content; an
+empty spreadsheet still returns its sheet headings:
 
 ```python
 import content_core
