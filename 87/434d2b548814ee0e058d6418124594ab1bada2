@@ -1,0 +1,52 @@
+.github/workflows/create-tag.yml
+  h_b951d72cb60ead 19
+.github/workflows/package.yml
+  h_b951d72cb60ead 25,28,33-35,37,148
+.github/workflows/publish.yml
+  h_b951d72cb60ead 20,25-27,30
+.github/workflows/test.yml
+  h_b951d72cb60ead 16-18,21,24,29-31,35,38,49
+.maintainer/profile.toml
+  h_b951d72cb60ead 69
+CHANGELOG.md
+  h_b951d72cb60ead 31,35-36
+docs/cli.md
+  h_b951d72cb60ead 68
+docs/mcp.md
+  h_b951d72cb60ead 131
+docs/processors.md
+  h_b951d72cb60ead 90,116-117
+docs/usage.md
+  h_b951d72cb60ead 41-42
+src/content_core/cli.py
+  h_b951d72cb60ead 283,286
+src/content_core/content/summary/core.py
+  h_b951d72cb60ead 4,39-48,57-58
+src/content_core/mcp/server.py
+  h_b951d72cb60ead 115
+src/content_core/processors/document/pdf.py
+  h_b951d72cb60ead 60-64,167,170-172
+src/content_core/processors/document/pptx.py
+  h_b951d72cb60ead 5,33-35,38,60-61
+src/content_core/processors/document/xlsx.py
+  h_b951d72cb60ead 18-25
+src/content_core/templated_message.py
+  h_b951d72cb60ead 32-34
+tests/unit/test_office_extraction.py
+  h_b951d72cb60ead 438,440,480-497,499-517,519-526,528-578
+tests/unit/test_pdf_extraction.py
+  h_b951d72cb60ead 192-247
+tests/unit/test_summary.py
+  h_b951d72cb60ead 1-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "87434d2b548814ee0e058d6418124594ab1bada2",
+  "prompts": {},
+  "humans": {
+    "h_b951d72cb60ead": {
+      "author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
