@@ -107,7 +107,13 @@ async def _extract_url(url: str, cfg: ContentCoreConfig) -> ExtractionOutput:
         raise InvalidInputError(f"Invalid URL {url}: {e}") from e
 
     # YouTube detection
-    if hostname in ("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"):
+    if hostname in (
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
+        "youtu.be",
+    ):
         return await extract_youtube(url, cfg)
 
     # Reddit detection — use JSON endpoint, fall back to normal extraction
