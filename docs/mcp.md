@@ -128,7 +128,7 @@ Exactly one of `url` or `file_path` must be provided.
 Summarizes text content using an LLM. **Always requires an LLM API key** (e.g., `OPENAI_API_KEY`). If no API key is configured, use `extract_content` to get the raw content instead.
 
 **Parameters:**
-- `content` (string, required) -- the text to summarize
+- `content` (string, required) -- the text to summarize; empty text returns an error
 - `context` (string, optional) -- guidance for the summary style (e.g., "bullet points", "explain to a child", "action items")
 
 ## Usage Examples

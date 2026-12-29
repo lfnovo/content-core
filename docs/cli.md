@@ -65,7 +65,7 @@ content-core summarize [OPTIONS] [CONTENT]
 ```
 
 **Arguments:**
-- `CONTENT` — Text to summarize (optional, reads from stdin if not provided)
+- `CONTENT` — Text, URL or file path to summarize (optional, reads from stdin if not provided). If there is no text to summarize, the command prints an error and exits with code 1
 
 **Options:**
 - `--context TEXT` — Context for summarization (e.g., "bullet points", "explain to a child")

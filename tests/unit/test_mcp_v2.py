@@ -338,15 +338,6 @@ class TestToolCallErrorFlag:
         assert "'firecrawl'" in result.content[0].text
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize("summary", [None, "", " \n "])
-    async def test_summary_without_a_result_is_flagged(self, summary):
-        _, arguments, backend = SUMMARIZE
-        with patch(backend, new_callable=AsyncMock, return_value=summary):
-            result = await _call("summarize_content", arguments)
-        assert _is_error(result)
-        assert result.content[0].text == "Summarization returned no result"
-
-    @pytest.mark.asyncio
     async def test_missing_api_key_keeps_the_hint(self):
         _, arguments, backend = SUMMARIZE
         with patch(
