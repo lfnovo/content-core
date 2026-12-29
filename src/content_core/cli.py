@@ -1,9 +1,11 @@
 """Content Core CLI — extract and summarize content."""
 import asyncio
 import sys
+import traceback
 from typing import get_args
 
 import click
+from loguru import logger
 
 from content_core.logging import configure_logging
 
@@ -63,8 +65,15 @@ def extract(source, fmt, engine, formulas, pictures, no_ocr):
             sys.exit(1)
 
     inp = _build_input(source)
-    config = _build_config(inp, engine, formulas=formulas, pictures=pictures, no_ocr=no_ocr)
-    result = asyncio.run(extract_content(url=inp.url, file_path=inp.file_path, content=inp.content, config=config))
+    try:
+        config = _build_config(inp, engine, formulas=formulas, pictures=pictures, no_ocr=no_ocr)
+        result = asyncio.run(extract_content(url=inp.url, file_path=inp.file_path, content=inp.content, config=config))
+    except click.ClickException:
+        # A bad option value: click prints it with the usage line and exits 2.
+        raise
+    except Exception as e:
+        _report_error(e)
+        sys.exit(1)
 
     if fmt == "json":
         click.echo(result.model_dump_json(indent=2))
@@ -80,12 +89,12 @@ def summarize(content, context):
     from content_core.content.summary import summarize as summarize_fn
 
     content = _get_content(content)
-    # If content looks like a URL or file, extract first
-    content = asyncio.run(_maybe_extract(content))
     try:
+        # If content looks like a URL or file, extract first
+        content = asyncio.run(_maybe_extract(content))
         result = asyncio.run(summarize_fn(content, context))
     except Exception as e:
-        click.echo(f"Error: {e}", err=True)
+        _report_error(e)
         sys.exit(1)
     click.echo(result)
 
@@ -199,6 +208,12 @@ def config_delete_cmd(key):
     except KeyError as e:
         click.echo(f"Error: {e}", err=True)
         sys.exit(1)
+
+
+def _report_error(error):
+    """Print a failure on stderr as `Error: <message>`; --debug adds the traceback."""
+    logger.debug("".join(traceback.format_exception(type(error), error, error.__traceback__)))
+    click.echo(f"Error: {error}" if str(error) else f"Error: {type(error).__name__}", err=True)
 
 
 def _get_content(content):
