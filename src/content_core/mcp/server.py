@@ -112,7 +112,7 @@ async def summarize_content(
     from content_core.content.summary import summarize
 
     try:
-        result = await summarize(content, context)
+        return await summarize(content, context)
     except Exception as e:
         if _API_KEY_ERROR.search(str(e)):
             logger.error(f"Summarization failed — missing or invalid API key: {e}")
@@ -124,10 +124,6 @@ async def summarize_content(
             ) from e
         logger.error(f"Summarization failed: {e}")
         raise ToolError(str(e) or type(e).__name__) from e
-    if not result or not result.strip():
-        logger.error("Summarization returned no result")
-        raise ToolError("Summarization returned no result")
-    return result
 
 
 def main(debug: bool = False):
