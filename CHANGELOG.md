@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - YouTube: a language in `youtube_languages` also matches its regional captions (#177). With `["pt"]`, a video with captions in `ar`, `pt-BR` and `pt-PT` returned `ar`, the first of the list. An exact match still wins over a regional one of the same language or of a later one. A manual regional caption of an earlier language now wins over an exact match of a later one: with the default `en, es, pt`, `en-GB` is returned before `es`.
 - `music.youtube.com` links return the video's transcript, like any other YouTube link, instead of a notice that YouTube Music is not optimized for the browser (#180). A link without a video, such as a playlist, raises `InvalidInputError`, as it already does on `www.youtube.com`.
 
+### Security
+- Importing Content Core no longer turns off HTTPS certificate verification for `urllib` in the whole process (#202). Any request your application made with `urllib` and the default context accepted invalid certificates, and so did `pytubefix`, the fallback for YouTube transcripts. On a Python without root certificates, these requests now fail with `CERTIFICATE_VERIFY_FAILED`; set `SSL_CERT_FILE` to a bundle, such as the one `python -m certifi` prints.
+
 ## [2.3.0] - 2026-11-07
 
 ### Added

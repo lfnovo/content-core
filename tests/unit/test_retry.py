@@ -6,7 +6,9 @@ Tests the retry module including:
 - Decorator behavior (retries, backoff, logging)
 - Exception handling after retry exhaustion
 """
+import ssl
 from unittest.mock import MagicMock, patch
+from urllib.error import URLError
 
 import aiohttp
 import pytest
@@ -306,6 +308,14 @@ class TestIsRetryableException:
         assert not is_retryable_exception(TypeError("Wrong type"))
         assert not is_retryable_exception(KeyError("Missing key"))
         assert not is_retryable_exception(AttributeError("No attribute"))
+
+    def test_certificate_failure_not_retryable(self):
+        """urllib wraps it in an OSError, which is retried for any other reason."""
+        bad_certificate = ssl.SSLCertVerificationError("self-signed certificate")
+        assert not is_retryable_exception(bad_certificate)
+        assert not is_retryable_exception(URLError(bad_certificate))
+        assert is_retryable_exception(URLError(ssl.SSLEOFError("connection cut")))
+        assert is_retryable_exception(URLError("Name or service not known"))
 
     def test_taxonomy_classification(self):
         """NetworkError retries; tested permanent taxonomy failures ignore transient-looking messages."""

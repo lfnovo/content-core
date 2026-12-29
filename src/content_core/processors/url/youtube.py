@@ -1,7 +1,6 @@
 import http.cookiejar
 import os
 import re
-import ssl
 
 import aiohttp
 import requests
@@ -22,8 +21,6 @@ from content_core.common.retry import retry_youtube
 from content_core.config import ContentCoreConfig
 from content_core.logging import logger
 from content_core.common.state import ExtractionOutput
-
-ssl._create_default_https_context = ssl._create_unverified_context
 
 
 @retry_youtube()

@@ -19,7 +19,9 @@ Usage:
 """
 
 import re
+import ssl
 from typing import Callable, Optional
+from urllib.error import URLError
 
 import aiohttp
 import youtube_transcript_api as yta  # type: ignore
@@ -90,6 +92,13 @@ def is_retryable_exception(exception: BaseException) -> bool:
     """
     # Never retry these - they indicate permanent failures
     if isinstance(exception, NON_RETRYABLE_EXCEPTIONS):
+        return False
+
+    # A certificate that failed verification fails again. ``ssl`` and aiohttp
+    # raise a ValueError for it, covered above; urllib (pytubefix) wraps it.
+    if isinstance(exception, URLError) and isinstance(
+        exception.reason, ssl.SSLCertVerificationError
+    ):
         return False
 
     # Always retry network-related errors

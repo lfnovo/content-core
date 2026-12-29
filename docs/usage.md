@@ -118,6 +118,11 @@ result = await content_core.extract_content(url="https://www.youtube.com/watch?v
 print(result.content)  # Video transcript
 ```
 
+If the transcript cannot be read with `youtube-transcript-api`, the `pytubefix` fallback
+verifies HTTPS certificates with the root certificates of your Python. When Python has
+none, that fallback fails with `CERTIFICATE_VERIFY_FAILED`; point `SSL_CERT_FILE` to a
+bundle, such as the one `python -m certifi` prints.
+
 #### YouTube on blocked networks
 
 On IP-flagged networks (cloud hosts, some ISPs, VPNs) YouTube refuses transcript
