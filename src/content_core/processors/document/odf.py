@@ -1,6 +1,9 @@
 """OpenDocument extraction (ODT/ODS/ODP) using odfpy."""
 import asyncio
+import zipfile
+from xml.sax import handler
 
+from defusedxml.sax import make_parser  # type: ignore
 from odf import teletype  # type: ignore
 from odf.namespaces import DRAWNS, PRESENTATIONNS, TABLENS, TEXTNS  # type: ignore
 from odf.opendocument import load  # type: ignore
@@ -154,6 +157,20 @@ def _odt_blocks(node):
             yield from _odt_blocks(child)
 
 
+def _load(file_path):
+    """Load a document, raising if its ``content.xml`` is malformed.
+
+    odfpy catches that error, prints the XML to stdout and returns whatever it
+    read before it, so the part is parsed here first.
+    """
+    parser = make_parser()
+    parser.setFeature(handler.feature_namespaces, True)
+    with zipfile.ZipFile(file_path) as archive:
+        with archive.open("content.xml") as content:
+            parser.parse(content)
+    return load(file_path)
+
+
 async def _run_extraction(kind, file_path, extract):
     """Run ``extract`` in a thread; a file it cannot read raises a typed error."""
     try:
@@ -170,7 +187,7 @@ async def extract_odt_content(file_path):
     """Extract content from an ODT file as markdown."""
 
     def _extract():
-        doc = load(file_path)
+        doc = _load(file_path)
         return "\n\n".join(_odt_blocks(doc.text))
 
     return await _run_extraction("ODT", file_path, _extract)
@@ -183,7 +200,7 @@ async def extract_ods_content(file_path):
     """
 
     def _extract():
-        doc = load(file_path)
+        doc = _load(file_path)
         content = []
         error = None
         for sheet in _elements(doc.spreadsheet):
@@ -213,7 +230,7 @@ async def extract_odp_content(file_path):
     """
 
     def _extract():
-        doc = load(file_path)
+        doc = _load(file_path)
         content = []
         error = None
         slides = [el for el in _elements(doc.presentation) if el.qname == _DRAW_PAGE]
