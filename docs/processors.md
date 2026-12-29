@@ -38,6 +38,7 @@ The `url_engine` setting controls which processor handles web URLs. When set to 
 - Uses Jina Reader API for clean content extraction
 - Works without an API key, but setting `JINA_API_KEY` avoids rate limits
 - Good for articles and documentation pages
+- Jina answers `200` even when the target site fails, and reports the target's status in its metadata (`Warning: Target URL returned error <code>`). Content Core raises `NotFoundError` for a target 404/410 and `ExternalServiceError` for any other target error, so `auto` moves on to the next engine instead of returning the error page as content
 
 ### Firecrawl (`firecrawl`)
 
@@ -155,7 +156,8 @@ Located in `src/content_core/processors/media/`.
 - File: `processors/url/youtube.py`
 - Extracts transcripts from YouTube videos
 - Uses youtube-transcript-api (primary) with pytubefix as fallback
-- Supports configurable language preferences via `CCORE_YOUTUBE_LANGUAGES`
+- Supports configurable language preferences via `CCORE_YOUTUBE_LANGUAGES`. A language also matches its regional captions (`pt` matches `pt-BR` or `pt-PT`) when the video has no captions under that exact code or that of an earlier language in the list
+- Optional last resort, off by default: with `CCORE_YOUTUBE_AUDIO_FALLBACK=apify`, a video whose caption paths both fail has its audio downloaded through Apify and transcribed by the audio processor. See [Audio fallback](usage.md#audio-fallback-for-videos-without-captions)
 - Automatic retry with backoff for rate limiting
 
 ## Text Processor
@@ -173,6 +175,7 @@ Located in `src/content_core/processors/media/`.
   - Binary signature matching for PDF, images, audio, video, and archives
   - ZIP structure inspection for Office formats (DOCX, XLSX, PPTX) and EPUB
   - OpenDocument (ODT, ODS, ODP) identified by the ZIP's `mimetype` member
+  - A ZIP with `META-INF/container.xml` is EPUB unless its `mimetype` member names another type (HWPX has both)
   - Content analysis for text-based formats (HTML, XML, JSON, YAML, CSV, Markdown)
 - Reads only the first 512 bytes for binary signatures and 1024 bytes for text content analysis
 - Works regardless of file extension

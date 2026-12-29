@@ -3,6 +3,7 @@ from functools import partial
 
 from openpyxl import load_workbook  # type: ignore
 
+from content_core.common.exceptions import FileOperationError
 from content_core.logging import logger
 
 
@@ -43,9 +44,12 @@ async def extract_xlsx_content(file_path, max_rows=10000, max_cols=100):
 
             return "\n".join(content)
 
+        except FileNotFoundError:
+            raise
         except Exception as e:
-            logger.error(f"Failed to extract XLSX content: {e}")
-            return None
+            raise FileOperationError(
+                f"XLSX extraction failed for {file_path}: {e}"
+            ) from e
 
     return await asyncio.get_event_loop().run_in_executor(None, partial(_extract))
 

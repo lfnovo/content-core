@@ -50,9 +50,11 @@ class ContentCoreConfig(BaseSettings):
     Priority: constructor args > environment variables > config file > defaults.
     All env vars are prefixed with CCORE_ (e.g., CCORE_URL_ENGINE=firecrawl).
     Config file: ~/.content-core/config.toml
+
+    Values are validated on construction and on assignment.
     """
 
-    model_config = SettingsConfigDict(env_prefix="CCORE_")
+    model_config = SettingsConfigDict(env_prefix="CCORE_", validate_assignment=True)
 
     # Engine selection
     document_engine: DocumentEngine = "auto"

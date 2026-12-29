@@ -294,17 +294,26 @@ class FileDetector:
             with zipfile.ZipFile(file_path, 'r') as zf:
                 namelist = zf.namelist()
 
-                # OpenDocument stores its exact MIME type in a `mimetype` member
-                # (bounded read: the member is a short constant string)
+                # OpenDocument and EPUB store their exact MIME type in a `mimetype`
+                # member (bounded read: the member is a short constant string)
+                declared_mime = ''
                 if 'mimetype' in namelist:
                     with zf.open('mimetype') as member:
                         raw = member.read(self.ZIP_MIMETYPE_READ_SIZE)
-                    odf_mime = raw.decode('ascii', errors='replace').strip()
-                    if odf_mime.startswith('application/vnd.oasis.opendocument'):
-                        return odf_mime
+                    declared_mime = raw.decode('ascii', errors='replace').strip()
+                    if declared_mime.startswith('application/vnd.oasis.opendocument'):
+                        return declared_mime
 
                 # Check for specific content patterns
                 for pattern, mime_type in self.zip_content_patterns.items():
+                    # META-INF/container.xml is not specific to EPUB (HWPX has one
+                    # too), so a member that declares another type rules EPUB out
+                    if (
+                        mime_type == 'application/epub+zip'
+                        and declared_mime
+                        and mime_type not in declared_mime.lower()
+                    ):
+                        continue
                     if any(name.startswith(pattern) for name in namelist):
                         return mime_type
                 

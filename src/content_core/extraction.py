@@ -78,7 +78,8 @@ async def extract_content(
             STT provider, YouTube blocking every transcript path), including
             auth and rate-limit responses.
         FileOperationError: a routed file exists but could not be parsed or
-            processed (corrupted PDF/EPUB, ffmpeg/ffprobe failure).
+            processed (corrupted PDF/EPUB/Office file, failed Docling
+            conversion or export, ffmpeg/ffprobe failure).
         FileNotFoundError: ``file_path`` does not exist.
 
         Every typed failure derives from ``ContentCoreError``, so a caller
@@ -153,7 +154,7 @@ def _route_for_mime(mime: str, cfg: ContentCoreConfig) -> str | None:
         ConfigurationError: if ``document_engine="docling"`` was named
             explicitly but docling is not installed. An explicit engine is a
             requirement, not a preference: it is honored or it raises, never
-            silently substituted (see ARCHITECTURE.md).
+            silently substituted (decisions/D-006-explicit-choice-is-honoured.md).
     """
     engine = cfg.document_engine
     docling_usable = DOCLING_AVAILABLE and extract_docling is not None

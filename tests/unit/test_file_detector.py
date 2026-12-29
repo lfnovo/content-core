@@ -170,6 +170,36 @@ class TestFileDetectorOpenDocument:
         assert await detector.detect(str(path)) == "application/epub+zip"
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("name", ["report.hwpx", "report", "report.epub"])
+    async def test_container_xml_with_other_mimetype_is_not_epub(
+        self, detector, tmp_path, name
+    ):
+        """HWPX also has META-INF/container.xml; its `mimetype` says it is no EPUB."""
+        path = tmp_path / name
+        _zip_with_mimetype(
+            path,
+            "application/hwp+zip",
+            ["META-INF/container.xml", "Contents/section0.xml"],
+        )
+
+        assert await detector.detect(str(path)) == "application/zip"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "mimetype", [None, "", "application/epub+zip\n", "\ufeffapplication/epub+zip"]
+    )
+    async def test_epub_with_missing_or_untidy_mimetype(self, detector, tmp_path, mimetype):
+        import zipfile
+
+        path = tmp_path / "book.epub"
+        with zipfile.ZipFile(path, "w") as zf:
+            if mimetype is not None:
+                zf.writestr("mimetype", mimetype)
+            zf.writestr("META-INF/container.xml", '<?xml version="1.0"?>')
+
+        assert await detector.detect(str(path)) == "application/epub+zip"
+
+    @pytest.mark.asyncio
     async def test_docx_without_mimetype_member_unchanged(self, detector, tmp_path):
         import zipfile
 
