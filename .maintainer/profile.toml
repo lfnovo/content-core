@@ -28,7 +28,7 @@ consumer_surfaces = ["public Python API", "CLI commands and flags", "MCP tools a
 [release.gates]
 mandatory = ["validator", "package-gate", "owner-checks", "notes-approved"]
 optional = ["security-alerts"]
-not_gates = ["ruff", "mypy", "test-e2e", "test-e2e-heavy"]
+not_gates = ["ruff", "mypy", "test-e2e"]
 merge_own_prs = "ask-once-per-session"
 alerts_policy = "Report alerts when accessible. Disabled or inaccessible alerts remain not-run; never report zero alerts from an API error. Report known unresolved vulnerabilities to the owner before GO."
 
