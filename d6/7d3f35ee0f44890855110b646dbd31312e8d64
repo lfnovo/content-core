@@ -1,0 +1,23 @@
+pyproject.toml
+  s_d6ea95ace4d342::t_566a50c99884dc 72
+tests/unit/test_langchain_extract_tool.py
+  s_d6ea95ace4d342::t_a891114f1edb01 1-54
+uv.lock
+  s_d6ea95ace4d342::t_9ba30a326c995c 995,1047
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d67d3f35ee0f44890855110b646dbd31312e8d64",
+  "prompts": {},
+  "sessions": {
+    "s_d6ea95ace4d342": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "911afb68-01cd-4a9b-8336-6956dfb1ef4d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
