@@ -32,7 +32,7 @@ from content_core.processors.url import (
 )
 from content_core.processors.media.video import extract_video
 from content_core.processors.url.reddit import extract_reddit, is_reddit_post
-from content_core.processors.url.youtube import extract_youtube
+from content_core.processors.url.youtube import extract_youtube, is_youtube_host
 
 # Optional docling
 try:
@@ -107,7 +107,7 @@ async def _extract_url(url: str, cfg: ContentCoreConfig) -> ExtractionOutput:
         raise InvalidInputError(f"Invalid URL {url}: {e}") from e
 
     # YouTube detection
-    if hostname in ("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"):
+    if is_youtube_host(hostname):
         return await extract_youtube(url, cfg)
 
     # Reddit detection — use JSON endpoint, fall back to normal extraction
