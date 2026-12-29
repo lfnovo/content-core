@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-29
+
 ### Changed
 - Content Core now requires Python 3.11 or later (#162). Python 3.10 reached end of life in October 2026 and cannot install the Pillow release with the latest security fixes. On 3.10, pip and uv keep installing 2.3.0, the last version that supports it. CI now also tests Python 3.13 and 3.14.
 - The minimum Esperanto version is 2.30.0, the first that declares support for Python 3.14 (#219). With 2.29.0, `pip` could not install Content Core on 3.14.
@@ -23,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A scanned PDF raises `FileOperationError` with the `simple` engine, and with `auto` when Docling is not installed (#178). It returned empty content, the same as a blank PDF. The message says that the file needs OCR and how to install Docling; a PDF with neither text nor images still returns empty content.
 - An ODT, ODS or ODP whose `content.xml` is damaged raises `FileOperationError` with the simple engine (#186). It returned empty content, or only the text before the damage, and `odfpy` printed the XML to stdout. This includes a `content.xml` that uses a namespace prefix without declaring it; `odfpy` could supply some of those, such as `table`, so a few such files that were read before now raise.
 - Docling JSON output (`docling_output_format="json"`) works. It called a method `DoclingDocument` does not have, so it always failed (#167).
+- Converting HTML to Markdown no longer blocks the event loop (#148). It runs in a thread, so other extractions keep going while a large page converts.
 - Docling no longer blocks the event loop (#170). Loading its models, converting and exporting run in a thread, so other extractions keep going while a document converts. Docling still converts one document at a time.
 - DOCX extraction keeps tables, as markdown tables in their place in the document, and the text of hyperlinks, written as `[text](url)`. Tables were left out entirely, and a linked phrase disappeared from its paragraph.
 - PPTX extraction keeps the text of grouped shapes, nested groups included, and of slide tables, written as markdown tables. Only shapes with text of their own were read, so both were lost.
