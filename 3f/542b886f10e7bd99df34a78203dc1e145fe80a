@@ -1,0 +1,82 @@
+src/content_core/common/retry.py
+  s_96da816b0c6117::t_7cec54c030142f 22,24,27,88-104,115-117
+  s_96da816b0c6117::t_16253ee9d8c35b 118-119
+tests/unit/test_text_processing.py
+  s_96da816b0c6117::t_7cec54c030142f 3,11-12,26-36,58-195,256-392
+  s_96da816b0c6117::t_b5c71d93e8a937 393
+.github/workflows/create-tag.yml
+  s_96da816b0c6117::t_7cec54c030142f 19
+tests/unit/test_youtube_parsing.py
+  s_96da816b0c6117::t_7cec54c030142f 4,6,9,433-442
+  s_96da816b0c6117::t_85bd631daa2dd6 443
+.github/workflows/package.yml
+  s_96da816b0c6117::t_7cec54c030142f 25,28,33-35,37,148
+.maintainer/profile.toml
+  s_96da816b0c6117::t_7cec54c030142f 69
+src/content_core/templated_message.py
+  s_96da816b0c6117::t_7cec54c030142f 32-34
+tests/unit/test_retry.py
+  s_96da816b0c6117::t_7cec54c030142f 9,11,15-16,314-345
+  s_96da816b0c6117::t_ba3507febe3d62 346
+.github/workflows/publish.yml
+  s_96da816b0c6117::t_7cec54c030142f 20,25-27,30
+docs/cli.md
+  s_96da816b0c6117::t_7cec54c030142f 68
+.github/workflows/test.yml
+  s_96da816b0c6117::t_7cec54c030142f 16-18,21,24,29-31,35,38,49
+tests/unit/test_office_extraction.py
+  s_96da816b0c6117::t_7cec54c030142f 438,440,480-497,499-517,519-526,528-578
+tests/unit/test_import_side_effects.py
+  s_96da816b0c6117::t_7cec54c030142f 1-29
+src/content_core/processors/document/docling.py
+  s_96da816b0c6117::t_7cec54c030142f 14-17,122-140,173-179,185
+src/content_core/content/summary/core.py
+  s_96da816b0c6117::t_7cec54c030142f 4,39-48,57-58
+docs/mcp.md
+  s_96da816b0c6117::t_7cec54c030142f 131
+src/content_core/processors/document/xlsx.py
+  s_96da816b0c6117::t_7cec54c030142f 18-25
+src/content_core/processors/document/pdf.py
+  s_96da816b0c6117::t_7cec54c030142f 60-64,167,170-172
+src/content_core/processors/document/pptx.py
+  s_96da816b0c6117::t_7cec54c030142f 5,33-35,38,60-61
+src/content_core/processors/url/youtube.py
+  s_96da816b0c6117::t_7cec54c030142f 300-301,310,313
+src/content_core/common/messages.py
+  s_96da816b0c6117::t_7cec54c030142f 16-23
+src/content_core/processors/text.py
+  s_96da816b0c6117::t_7cec54c030142f 13-15,18-22,25-37,41-42,68-83,86-92,98,100,103-193,195-246,251-252,255-256,261-333,366-379,384-388
+docs/processors.md
+  s_96da816b0c6117::t_7cec54c030142f 90,116-117,135,173-175
+src/content_core/mcp/server.py
+  s_96da816b0c6117::t_7cec54c030142f 115
+docs/usage.md
+  s_96da816b0c6117::t_7cec54c030142f 41-42,85-88,124-129,199
+  s_96da816b0c6117::t_620869f46e83bd 200
+src/content_core/cli.py
+  s_96da816b0c6117::t_7cec54c030142f 298,301
+tests/unit/test_pdf_extraction.py
+  s_96da816b0c6117::t_7cec54c030142f 192-247
+CHANGELOG.md
+  s_96da816b0c6117::t_7cec54c030142f 18,32,36-41
+tests/unit/test_docling_extraction.py
+  s_96da816b0c6117::t_7cec54c030142f 7,16,341-434
+tests/unit/test_summary.py
+  s_96da816b0c6117::t_7cec54c030142f 1-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3f542b886f10e7bd99df34a78203dc1e145fe80a",
+  "prompts": {},
+  "sessions": {
+    "s_96da816b0c6117": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "de8078aa-21ed-48a0-aadf-a73b52f44f42",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
