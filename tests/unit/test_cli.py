@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from click.testing import CliRunner
 
+from content_core import NetworkError
 from content_core.cli import cli, _build_input, _get_content
 from content_core.config import reset_default_config
 
@@ -235,6 +236,20 @@ class TestErrorOutput:
         ) as summarize:
             result = CliRunner().invoke(cli, ["summarize", bad_pdf])
         self._assert_clean_failure(result, f"PDF extraction failed for {bad_pdf}: ")
+        summarize.assert_not_called()
+
+    def test_summarize_reports_url_extraction_error(self):
+        url = "https://example.com/page"
+        with patch(
+            "content_core.extraction.extract_content",
+            new_callable=AsyncMock,
+            side_effect=NetworkError(f"simple could not reach {url}"),
+        ) as extract, patch(
+            "content_core.content.summary.summarize", new_callable=AsyncMock
+        ) as summarize:
+            result = CliRunner().invoke(cli, ["summarize", url])
+        self._assert_clean_failure(result, f"simple could not reach {url}")
+        extract.assert_awaited_once_with(url=url)
         summarize.assert_not_called()
 
     @pytest.mark.parametrize("options", [[], ["--engine", "simple"]])
