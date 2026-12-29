@@ -297,7 +297,8 @@ def _transcript_failure(video_id, errors):
 
     Returns ``(exception, cause)``. Only "no transcript" on every path is
     ``NoTranscriptFound``; any other failure (blocked IP, provider error)
-    wins, and an untyped one becomes ``ExternalServiceError``.
+    wins, and an untyped one becomes ``ExternalServiceError``. Its message has
+    every failure, since the user may be able to fix only the second one.
     """
     failures = [e for e in errors if not isinstance(e, NoTranscriptFound)]
     if not failures:
@@ -306,9 +307,10 @@ def _transcript_failure(video_id, errors):
     first = failures[0]
     if isinstance(first, ContentCoreError):
         return first, first.__cause__
+    details = "; ".join(repr(e) for e in failures)
     return (
         ExternalServiceError(
-            f"YouTube transcript extraction failed for video {video_id}: {first!r}"
+            f"YouTube transcript extraction failed for video {video_id}: {details}"
         ),
         first,
     )

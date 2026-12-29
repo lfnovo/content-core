@@ -12,6 +12,8 @@ from urllib.error import URLError
 
 import aiohttp
 import pytest
+import requests
+import urllib3
 
 from content_core import NoTranscriptFound, NotFoundError
 from content_core.common.retry import (
@@ -316,6 +318,31 @@ class TestIsRetryableException:
         assert not is_retryable_exception(URLError(bad_certificate))
         assert is_retryable_exception(URLError(ssl.SSLEOFError("connection cut")))
         assert is_retryable_exception(URLError("Name or service not known"))
+
+    @pytest.mark.parametrize(
+        "tls_error, retryable",
+        [
+            (ssl.SSLCertVerificationError("self-signed certificate"), False),
+            (ssl.SSLEOFError("connection cut"), True),
+        ],
+    )
+    def test_requests_certificate_failure_not_retryable(self, tls_error, retryable):
+        """requests has one SSLError for both; the cause is below urllib3's errors."""
+
+        class FailedHandshake(urllib3.connection.HTTPSConnection):
+            def connect(self):
+                raise tls_error
+
+        with (
+            patch.object(
+                urllib3.HTTPSConnectionPool, "ConnectionCls", FailedHandshake
+            ),
+            pytest.raises(requests.exceptions.SSLError) as exc_info,
+        ):
+            session = requests.Session()
+            session.trust_env = False
+            session.get("https://example.invalid/")
+        assert is_retryable_exception(exc_info.value) is retryable
 
     def test_taxonomy_classification(self):
         """NetworkError retries; tested permanent taxonomy failures ignore transient-looking messages."""

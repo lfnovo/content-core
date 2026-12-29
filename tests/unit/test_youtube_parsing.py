@@ -1,9 +1,12 @@
 """Unit tests for content_core.processors.url.youtube."""
 
 import http.cookiejar
+import ssl
 from unittest.mock import ANY, AsyncMock, MagicMock, patch
+from urllib.error import URLError
 
 import pytest
+import youtube_transcript_api as yta
 
 from content_core.common.exceptions import (
     ConfigurationError,
@@ -426,6 +429,17 @@ class TestYoutubeTotalFailure:
         with p1, p2, p3, pytest.raises(ExternalServiceError) as exc_info:
             await extract_youtube(self.URL, ContentCoreConfig())
         assert exc_info.value.__cause__ is blocked
+
+    async def test_message_has_the_failures_of_both_paths(self):
+        """The user can fix a certificate failure, but not see it behind a block."""
+        bad_certificate = URLError(
+            ssl.SSLCertVerificationError(1, "CERTIFICATE_VERIFY_FAILED")
+        )
+        p1, p2, p3 = self._patches(yta.IpBlocked("vid"), bad_certificate)
+        with p1, p2, p3, pytest.raises(ExternalServiceError) as exc_info:
+            await extract_youtube(self.URL, ContentCoreConfig())
+        assert "IpBlocked" in str(exc_info.value)
+        assert "CERTIFICATE_VERIFY_FAILED" in str(exc_info.value)
 
     async def test_fallback_error_wins_over_no_transcript(self):
         fallback_error = RuntimeError("pytubefix bot check")

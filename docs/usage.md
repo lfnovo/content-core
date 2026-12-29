@@ -121,7 +121,8 @@ print(result.content)  # Video transcript
 If the transcript cannot be read with `youtube-transcript-api`, the `pytubefix` fallback
 verifies HTTPS certificates with the root certificates of your Python. When Python has
 none, that fallback fails with `CERTIFICATE_VERIFY_FAILED`; point `SSL_CERT_FILE` to a
-bundle, such as the one `python -m certifi` prints.
+bundle, such as the one `python -m certifi` prints. The error message lists the failures of
+both, so `CERTIFICATE_VERIFY_FAILED` can come after an `IpBlocked`.
 
 #### YouTube on blocked networks
 

@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `music.youtube.com` links return the video's transcript, like any other YouTube link, instead of a notice that YouTube Music is not optimized for the browser (#180). A link without a video, such as a playlist, raises `InvalidInputError`, as it already does on `www.youtube.com`.
 
 ### Security
-- Importing Content Core no longer turns off HTTPS certificate verification for `urllib` in the whole process (#202). Any request your application made with `urllib` and the default context accepted invalid certificates, and so did `pytubefix`, the fallback for YouTube transcripts. On a Python without root certificates, these requests now fail with `CERTIFICATE_VERIFY_FAILED`; set `SSL_CERT_FILE` to a bundle, such as the one `python -m certifi` prints.
+- Importing Content Core no longer turns off HTTPS certificate verification for `urllib` in the whole process (#202). Any request your application made with `urllib` and the default context accepted invalid certificates, and so did `pytubefix`, the fallback for YouTube transcripts. On a Python without root certificates, these requests now fail with `CERTIFICATE_VERIFY_FAILED`; set `SSL_CERT_FILE` to a bundle, such as the one `python -m certifi` prints. When both ways to read a YouTube transcript fail, the error message now has both failures, and a certificate failure is no longer retried.
 
 ## [2.3.0] - 2026-11-07
 
