@@ -87,6 +87,7 @@ The `document_engine` setting controls document processing. When set to `auto` (
 - Features:
   - Automatic table detection and conversion to markdown
   - Text cleaning (ligatures, whitespace, hyphenation normalization)
+- Does not do OCR. A PDF with images and no text on any page, such as a scan, raises `FileOperationError`; use Docling for those. A PDF with neither text nor images returns empty content, and pages that are only images are left out when other pages have text
 
 ### EPUB
 
