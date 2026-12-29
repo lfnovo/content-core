@@ -1,5 +1,7 @@
 """Unit tests for content_core.processors.document (office extraction)."""
 
+import zipfile
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -155,7 +157,7 @@ from content_core.processors.document.odf import (  # noqa: E402
     extract_odt_content,
 )
 
-LOAD = "content_core.processors.document.odf.load"
+LOAD = "content_core.processors.document.odf._load"
 
 
 def _row(*values, repeat=None):
@@ -433,7 +435,9 @@ class TestDocxContent:
 # ---------------------------------------------------------------------------
 # pptx.py parsing, on real .pptx files written with python-pptx
 # ---------------------------------------------------------------------------
+from PIL import Image  # noqa: E402
 from pptx import Presentation as PowerPointPresentation  # noqa: E402
+from pptx.enum.shapes import MSO_SHAPE  # noqa: E402
 from pptx.util import Inches  # noqa: E402
 
 from content_core.processors.document.pptx import extract_pptx_content  # noqa: E402
@@ -473,14 +477,122 @@ class TestPptxContent:
             "| Region | Sales |\n| --- | --- |\n| EMEA | 4.2M \\| net |"
         )
 
+    async def test_shape_python_pptx_cannot_classify_keeps_its_text(self, tmp_path):
+        # Such a shape has no geometry of its own, and python-pptx raises
+        # NotImplementedError from its `shape_type`. It failed the whole deck.
+        prs = PowerPointPresentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        group = slide.shapes.add_group_shape()
+        for shapes, text in ((slide.shapes, "On the slide"), (group.shapes, "In a group")):
+            shape = shapes.add_shape(
+                MSO_SHAPE.RECTANGLE, Inches(1), Inches(1), Inches(3), Inches(1)
+            )
+            shape.text_frame.text = text
+            shape._element.spPr.remove(shape._element.spPr.prstGeom)
+            with pytest.raises(NotImplementedError):
+                shape.shape_type
+        box = slide.shapes.add_textbox(Inches(1), Inches(3), Inches(3), Inches(1))
+        box.text_frame.text = "After them"
+        path = tmp_path / "deck.pptx"
+        prs.save(path)
+
+        content = await extract_pptx_content(str(path))
+
+        assert content == "\n# Slide 1\n\n\nIn a group\n\nOn the slide\n\nAfter them"
+
+    async def test_picture_in_the_title_placeholder_does_not_fail_the_deck(self, tmp_path):
+        # The picture takes the place of the title and has no `text`.
+        png = tmp_path / "logo.png"
+        Image.new("RGB", (10, 10), "red").save(png)
+        prs = PowerPointPresentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[5])
+        title = slide.shapes.title._element
+        picture = slide.shapes.add_picture(str(png), Inches(1), Inches(1))._element
+        picture.nvPicPr.nvPr.append(title.nvSpPr.nvPr.ph)
+        title.getparent().remove(title)
+        assert not hasattr(slide.shapes.title, "text")
+        box = slide.shapes.add_textbox(Inches(1), Inches(3), Inches(3), Inches(1))
+        box.text_frame.text = "Below the picture"
+        path = tmp_path / "deck.pptx"
+        prs.save(path)
+
+        content = await extract_pptx_content(str(path))
+
+        assert content == "\n# Slide 1\n\n\nBelow the picture"
+
+
+# ---------------------------------------------------------------------------
+# xlsx.py parsing, on real .xlsx files written with openpyxl
+# ---------------------------------------------------------------------------
+from openpyxl import Workbook  # noqa: E402
+from openpyxl.chart import BarChart, Reference  # noqa: E402
+
+from content_core.processors.document.xlsx import extract_xlsx_content  # noqa: E402
+
+
+def _add_chart_sheet(wb, data, title, index=None):
+    chart = BarChart()
+    chart.add_data(Reference(data, min_col=2, min_row=1, max_row=2), titles_from_data=True)
+    wb.create_chartsheet(title, index).add_chart(chart)
+
+
+class TestXlsxContent:
+    async def test_chart_sheet_does_not_fail_the_workbook(self, tmp_path):
+        # A chart sheet has no cells: reading its rows failed every sheet.
+        wb = Workbook()
+        sales = wb.active
+        sales.title = "Sales"
+        sales.append(["Region", "Total"])
+        sales.append(["EMEA", 42])
+        notes = wb.create_sheet("Notes")
+        notes.append(["Checked"])
+        _add_chart_sheet(wb, sales, "First chart", 0)
+        _add_chart_sheet(wb, sales, "Middle chart", 2)
+        path = tmp_path / "chart.xlsx"
+        wb.save(path)
+
+        with patch("content_core.processors.document.xlsx.logger") as mock_logger:
+            content = await extract_xlsx_content(str(path))
+
+        assert [call.args[0] for call in mock_logger.warning.call_args_list] == [
+            "Skipping XLSX chart sheet 'First chart'",
+            "Skipping XLSX chart sheet 'Middle chart'",
+        ]
+        assert content == (
+            "\n# Sheet: Sales\n\n| Region | Total |\n| --- | --- |\n| EMEA | 42 |\n"
+            "\n# Sheet: Notes\n\n| Checked |\n| --- |"
+        )
+
+    async def test_only_chart_sheets_raises(self, tmp_path):
+        # Nothing could be read, so it must not look like an empty workbook.
+        wb = Workbook()
+        _add_chart_sheet(wb, wb.active, "Chart")
+        wb.remove(wb.active)
+        path = tmp_path / "only-chart.xlsx"
+        wb.save(path)
+
+        with pytest.raises(FileOperationError, match="no worksheet to read"):
+            await extract_xlsx_content(str(path))
+
 
 # --- a file that cannot be read raises instead of returning empty content ---
 
-from openpyxl import Workbook  # noqa: E402
-
 from content_core import extract_content  # noqa: E402
 
+INPUT_CONTENT = Path(__file__).parent.parent / "input_content"
 OFFICE_EXTENSIONS = ["docx", "xlsx", "pptx", "odt", "ods", "odp"]
+
+
+def _fixture_with_content_xml(path, change):
+    """Copy the OpenDocument fixture of the same extension, changing its content.xml."""
+    with (
+        zipfile.ZipFile(INPUT_CONTENT / f"file{path.suffix}") as source,
+        zipfile.ZipFile(path, "w") as target,
+    ):
+        for name in source.namelist():
+            data = source.read(name)
+            target.writestr(name, change(data) if name == "content.xml" else data)
+    return path
 
 
 class TestUnreadableOfficeFile:
@@ -493,6 +605,59 @@ class TestUnreadableOfficeFile:
             await extract_content(
                 file_path=str(path), config=ContentCoreConfig(document_engine="simple")
             )
+
+    @pytest.mark.parametrize("damage", ["cut at the start", "cut near the end", "undeclared prefix"])
+    @pytest.mark.parametrize("extension", ["odt", "ods", "odp"])
+    async def test_damaged_opendocument_content_raises(self, tmp_path, capsys, extension, damage):
+        """odfpy accepts these files and returns what it read before the damage."""
+
+        def break_xml(xml):
+            if damage == "cut at the start":
+                return xml[: xml.index(b"<office:body>") + 40]
+            if damage == "cut near the end":
+                return xml[: len(xml) * 9 // 10]
+            return xml.replace(b" xmlns:text=", b" xmlns:other=")
+
+        path = _fixture_with_content_xml(tmp_path / f"damaged.{extension}", break_xml)
+
+        with pytest.raises(FileOperationError, match=f"damaged.{extension}"):
+            await extract_content(
+                file_path=str(path), config=ContentCoreConfig(document_engine="simple")
+            )
+        assert capsys.readouterr().out == ""
+
+    @pytest.mark.parametrize("extension", ["odt", "ods"])
+    async def test_prefix_odfpy_would_declare_still_raises(self, tmp_path, extension):
+        """odfpy declares a missing ``table`` itself; the file is malformed all the same."""
+        path = _fixture_with_content_xml(
+            tmp_path / f"no-table.{extension}",
+            lambda xml: xml.replace(b" xmlns:table=", b" xmlns:other="),
+        )
+
+        with pytest.raises(FileOperationError, match="unbound prefix"):
+            await extract_content(
+                file_path=str(path), config=ContentCoreConfig(document_engine="simple")
+            )
+
+    @pytest.mark.parametrize(
+        "extension, new_document",
+        [
+            ("odt", OpenDocumentText),
+            ("ods", OpenDocumentSpreadsheet),
+            ("odp", OpenDocumentPresentation),
+        ],
+    )
+    async def test_opendocument_without_text_returns_empty_content(
+        self, tmp_path, extension, new_document
+    ):
+        path = tmp_path / f"empty.{extension}"
+        new_document().save(str(path))
+
+        result = await extract_content(
+            file_path=str(path), config=ContentCoreConfig(document_engine="simple")
+        )
+
+        assert result.content == ""
 
     @pytest.mark.parametrize("extension", OFFICE_EXTENSIONS)
     async def test_missing_file_raises_file_not_found(self, tmp_path, extension):

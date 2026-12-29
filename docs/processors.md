@@ -16,6 +16,8 @@ File type detection is done in pure Python using binary signatures and content a
 
 Located in `src/content_core/processors/url/`.
 
+Requests that Content Core makes itself to a URL you pass (the `simple` engine, type detection, file downloads and Reddit) send the User-Agent `content-core/<version> (+https://github.com/lfnovo/content-core)`. Some sites, such as Wikipedia, refuse an HTTP library's default User-Agent; a site that blocks bots in other ways can still answer `403`.
+
 ### Engine Selection
 
 The `url_engine` setting controls which processor handles web URLs. When set to `auto` (the default), Content Core tries engines in this order:
@@ -85,6 +87,7 @@ The `document_engine` setting controls document processing. When set to `auto` (
 - Features:
   - Automatic table detection and conversion to markdown
   - Text cleaning (ligatures, whitespace, hyphenation normalization)
+- Does not do OCR. A PDF with images and no text on any page, such as a scan, raises `FileOperationError`; use Docling for those. A PDF with neither text nor images returns empty content, and pages that are only images are left out when other pages have text
 
 ### EPUB
 
@@ -109,7 +112,8 @@ The `document_engine` setting controls document processing. When set to `auto` (
 ### XLSX
 
 - File: `document/xlsx.py`
-- Extracts data from Excel spreadsheets
+- Extracts data from Excel spreadsheets: one markdown table per worksheet, preceded by `# Sheet: <sheet name>`
+- Chart sheets have no cells and are skipped with a warning; a workbook with nothing else raises `FileOperationError`
 
 ### OpenDocument (ODT/ODS/ODP)
 
@@ -127,6 +131,7 @@ The `document_engine` setting controls document processing. When set to `auto` (
 - Supports PDF, DOCX, PPTX, XLSX, Markdown, AsciiDoc, HTML, CSV, and images
 - Configurable output format: markdown (default), HTML, or JSON
 - Provides richer structural parsing than the simple engine
+- Converts one document at a time per process, in a thread of its own: concurrent Docling extractions wait for each other, and other extractions keep running
 
 ## Media Processors
 
@@ -135,7 +140,7 @@ Located in `src/content_core/processors/media/`.
 ### Audio
 
 - File: `media/audio.py`
-- Transcribes audio files using speech-to-text (default: OpenAI Whisper)
+- Transcribes audio files using speech-to-text (default: OpenAI `gpt-transcribe`)
 - Supported formats: MP3, WAV, M4A, FLAC, OGG
 - Uses ffmpeg/ffprobe for duration detection and segment splitting (stream copy, no re-encoding)
 - Features:
@@ -154,7 +159,7 @@ Located in `src/content_core/processors/media/`.
 ## YouTube Processor
 
 - File: `processors/url/youtube.py`
-- Extracts transcripts from YouTube videos
+- Extracts transcripts from YouTube videos, including `music.youtube.com` links
 - Uses youtube-transcript-api (primary) with pytubefix as fallback
 - Supports configurable language preferences via `CCORE_YOUTUBE_LANGUAGES`. A language also matches its regional captions (`pt` matches `pt-BR` or `pt-PT`) when the video has no captions under that exact code or that of an earlier language in the list
 - Automatic retry with backoff for rate limiting

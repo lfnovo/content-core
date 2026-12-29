@@ -27,7 +27,13 @@ from content_core.common.state import ExtractionOutput
 ssl._create_default_https_context = ssl._create_unverified_context
 
 YOUTUBE_HOSTS = frozenset(
-    {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}
+    {
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
+        "youtu.be",
+    }
 )
 
 

@@ -234,9 +234,9 @@ Content Core uses `ContentCoreConfig` powered by pydantic-settings. Settings are
 | `CCORE_FIRECRAWL_WAIT_FOR` | Wait time in ms before extraction | `3000` |
 | `CCORE_LLM_PROVIDER` | LLM provider for summarization | - |
 | `CCORE_LLM_MODEL` | LLM model for summarization | - |
-| `CCORE_STT_PROVIDER` | Speech-to-text provider | - |
-| `CCORE_STT_MODEL` | Speech-to-text model | - |
-| `CCORE_STT_TIMEOUT` | Speech-to-text timeout in seconds | - |
+| `CCORE_STT_PROVIDER` | Speech-to-text provider | `openai` |
+| `CCORE_STT_MODEL` | Speech-to-text model | `gpt-transcribe` |
+| `CCORE_STT_TIMEOUT` | Speech-to-text timeout in seconds | `3600` |
 | `CCORE_YOUTUBE_LANGUAGES` | Preferred YouTube transcript languages | - |
 | `CCORE_YOUTUBE_COOKIES_FILE` | Path to a Netscape `cookies.txt` for YouTube transcripts (missing file raises `ConfigurationError`) | - |
 | `CCORE_YOUTUBE_PROXY` | Proxy URL for YouTube transcripts, e.g. `http://user:pass@host:port` | - |

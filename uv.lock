@@ -947,6 +947,7 @@ dependencies = [
     { name = "aiohttp" },
     { name = "bs4" },
     { name = "click" },
+    { name = "defusedxml" },
     { name = "esperanto" },
     { name = "fast-ebook" },
     { name = "fastmcp" },
@@ -1006,8 +1007,9 @@ requires-dist = [
     { name = "bs4", specifier = ">=0.0.2" },
     { name = "click", specifier = ">=8.3.3" },
     { name = "crawl4ai", marker = "extra == 'crawl4ai'", specifier = ">=0.9.0" },
+    { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "docling", marker = "extra == 'docling'", specifier = ">=2.137.0" },
-    { name = "esperanto", specifier = ">=2.26.0" },
+    { name = "esperanto", specifier = ">=2.29.0" },
     { name = "fast-ebook", specifier = ">=0.2.0" },
     { name = "fastmcp", specifier = ">=3.0.0" },
     { name = "firecrawl-py", specifier = ">=4.13.0" },
@@ -1589,15 +1591,16 @@ wheels = [
 
 [[package]]
 name = "esperanto"
-version = "2.27.0"
+version = "2.29.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
     { name = "pydantic" },
+    { name = "websockets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0e/a9/798df6ef7efa5f958a7a4295d722bfe89ab45184a627dd08b206f62292c4/esperanto-2.27.0.tar.gz", hash = "sha256:8a20349e2c64e7377d8018e1448531fe9842383eddcc9dcde6f1721a2ebc00ef", size = 788357, upload-time = "2026-09-05T23:22:57.633Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/09/f6/6c8afda956c0bc2a29b0e2aeb9fabff7aee30364f347bd6e2eba7dfe6a7e/esperanto-2.29.0.tar.gz", hash = "sha256:a002eae659e95c23de70ecd147e4d701198b21225a2c35d19843ed394009ec5b", size = 997512, upload-time = "2026-12-28T20:21:40.837Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/73/e5/32a296f076c572a37f18e28e7581b8d4bb3dd86cdea2ca1da8ccf97a9ae3/esperanto-2.27.0-py3-none-any.whl", hash = "sha256:13324bb77989621925d06f857590f20493a3c2df3226a1e7fc00de9f6b375b94", size = 268454, upload-time = "2026-09-05T23:22:56.095Z" },
+    { url = "https://files.pythonhosted.org/packages/82/4f/cb5ecff47cf2e40df36743a4570ee97a1d6a6d9d55242ee7e4da248aa3b3/esperanto-2.29.0-py3-none-any.whl", hash = "sha256:26fb74b4c5aa1a1bda97834f0f291af10bd7b57e1cf14cf86ce08a403cf0c958", size = 265270, upload-time = "2026-12-28T20:21:39.762Z" },
 ]
 
 [[package]]

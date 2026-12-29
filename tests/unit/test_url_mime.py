@@ -72,6 +72,7 @@ async def pdf_server():
         "https://youtube.com/watch?v=dQw4w9WgXcQ",
         "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         "https://m.youtube.com/watch?v=dQw4w9WgXcQ",
+        "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
         "https://youtu.be/dQw4w9WgXcQ",
         "https://WWW.YOUTUBE.COM/watch?v=dQw4w9WgXcQ",
         "https://www.youtube.com:443/shorts/dQw4w9WgXcQ",
@@ -158,6 +159,7 @@ async def test_detect_remote_mime_probes_pdf_urls_even_with_youtube_substring(ur
         "https://youtube.com/watch?v=dQw4w9WgXcQ",
         "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         "https://m.youtube.com/watch?v=dQw4w9WgXcQ",
+        "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
         "https://youtu.be/dQw4w9WgXcQ",
     ],
 )
@@ -237,6 +239,7 @@ async def test_extract_content_downloads_pdf_with_youtube_in_query_or_path(
         "https://youtube.com/watch?v=dQw4w9WgXcQ",
         "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         "https://m.youtube.com/watch?v=dQw4w9WgXcQ",
+        "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
         "https://youtu.be/dQw4w9WgXcQ",
     ],
 )

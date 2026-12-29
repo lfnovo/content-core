@@ -2,7 +2,7 @@ import asyncio
 import os
 
 from pptx import Presentation  # type: ignore
-from pptx.enum.shapes import MSO_SHAPE_TYPE  # type: ignore
+from pptx.shapes.group import GroupShape  # type: ignore
 
 from content_core.common.exceptions import FileOperationError
 from content_core.logging import logger
@@ -30,9 +30,12 @@ def _shape_texts(shapes, title):
     A group shape and a table (a graphic frame) have no ``text`` of their
     own: a group's text is in the shapes it groups, and a table's in its
     cells, so both are read through.
+
+    ``shape.shape_type`` is not used: python-pptx raises NotImplementedError
+    from it for a shape it cannot classify, whose text can still be read.
     """
     for shape in shapes:
-        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+        if isinstance(shape, GroupShape):
             yield from _shape_texts(shape.shapes, title)
         elif getattr(shape, "has_table", False) and shape.has_table:
             table = _table_to_markdown(shape.table)
@@ -54,8 +57,8 @@ async def extract_pptx_content(file_path):
             for slide_number, slide in enumerate(prs.slides, 1):
                 content.append(f"\n# Slide {slide_number}\n")
 
-                # Extract title
-                if slide.shapes.title:
+                # Extract title. The placeholder may hold a picture, which has no text.
+                if hasattr(slide.shapes.title, "text"):
                     content.append(f"## {slide.shapes.title.text}\n")
 
                 # Extract text from all shapes, groups and tables included

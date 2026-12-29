@@ -77,12 +77,12 @@ class ContentCoreConfig(BaseSettings):
 
     # LLM models (for summarize)
     llm_provider: str = "openai"
-    llm_model: str = "gpt-4o-mini"
+    llm_model: str = "gpt-5.4-mini"
     summary_model: Optional[str] = None  # Falls back to llm_model
 
     # STT
     stt_provider: str = "openai"
-    stt_model: str = "whisper-1"
+    stt_model: str = "gpt-transcribe"
     stt_timeout: int = 3600
 
     # YouTube

@@ -1,6 +1,5 @@
 """Content Core MCP Server — extract and summarize content."""
 import re
-from importlib.metadata import PackageNotFoundError, version
 from typing import get_args
 
 from fastmcp import FastMCP
@@ -8,6 +7,7 @@ from fastmcp.exceptions import ToolError
 from loguru import logger
 
 from content_core.common.types import DocumentEngine, UrlEngine
+from content_core.common.version import package_version
 from content_core.logging import configure_logging
 
 VALID_URL_ENGINES = frozenset(get_args(UrlEngine))
@@ -24,14 +24,7 @@ _API_KEY_ERROR = re.compile(
 )
 
 
-def _package_version() -> str:
-    try:
-        return version("content-core")
-    except PackageNotFoundError:
-        return "0.0.0"
-
-
-mcp = FastMCP("Content Core", version=_package_version())
+mcp = FastMCP("Content Core", version=package_version())
 
 
 @mcp.tool
@@ -119,7 +112,7 @@ async def summarize_content(
     from content_core.content.summary import summarize
 
     try:
-        result = await summarize(content, context)
+        return await summarize(content, context)
     except Exception as e:
         if _API_KEY_ERROR.search(str(e)):
             logger.error(f"Summarization failed — missing or invalid API key: {e}")
@@ -131,10 +124,6 @@ async def summarize_content(
             ) from e
         logger.error(f"Summarization failed: {e}")
         raise ToolError(str(e) or type(e).__name__) from e
-    if not result or not result.strip():
-        logger.error("Summarization returned no result")
-        raise ToolError("Summarization returned no result")
-    return result
 
 
 def main(debug: bool = False):

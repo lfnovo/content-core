@@ -1,12 +1,23 @@
 """Unit tests for content_core.processors.document.pdf."""
 
+import os
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from content_core.common.exceptions import FileOperationError
 from content_core.config import ContentCoreConfig
+from content_core.extraction import extract_content
 from content_core.processors.document.pdf import clean_pdf_text, extract_pdf_file
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings(monkeypatch, tmp_path):
+    """Keep the developer's CCORE_* env vars and config file out."""
+    for var in list(os.environ):
+        if var.startswith("CCORE_"):
+            monkeypatch.delenv(var)
+    monkeypatch.setattr("content_core.config.CONFIG_FILE", tmp_path / "config.toml")
 
 
 class TestCleanPdfText:
@@ -73,6 +84,7 @@ class TestExtractPdfFile:
         page = MagicMock()
         page.extract_text.return_value = None
         page.extract_tables.return_value = []
+        page.images = []
         pdf = MagicMock()
         pdf.pages = [page]
         pdf.__enter__.return_value = pdf
@@ -81,3 +93,99 @@ class TestExtractPdfFile:
         ):
             result = await extract_pdf_file("/fake/blank.pdf", config)
         assert result.content == ""
+
+
+TEXT = b"BT /F1 24 Tf 72 700 Td (Page text) Tj ET"
+IMAGE = b"q 500 0 0 700 50 50 cm /Im1 Do Q"
+IMAGE_IN_FORM = b"q /Fm1 Do Q"
+BLANK = b""
+
+
+def _write_pdf(path, *pages):
+    """Write a PDF with one page per content stream."""
+
+    def stream(entries, data):
+        return b"<< %s /Length %d >>\nstream\n%s\nendstream" % (
+            entries,
+            len(data),
+            data,
+        )
+
+    kids = b" ".join(b"%d 0 R" % (6 + 2 * i) for i in range(len(pages)))
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [%s] /Count %d >>" % (kids, len(pages)),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        stream(
+            b"/Type /XObject /Subtype /Image /Width 1 /Height 1 "
+            b"/ColorSpace /DeviceGray /BitsPerComponent 8",
+            b"\x00",
+        ),
+        stream(
+            b"/Type /XObject /Subtype /Form /BBox [0 0 612 792] "
+            b"/Resources << /XObject << /Im1 4 0 R >> >>",
+            IMAGE,
+        ),
+    ]
+    for i, content in enumerate(pages):
+        objects.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Contents %d 0 R /Resources << /Font << /F1 3 0 R >> "
+            b"/XObject << /Im1 4 0 R /Fm1 5 0 R >> >> >>" % (7 + 2 * i)
+        )
+        objects.append(stream(b"", content))
+
+    data = b"%PDF-1.4\n"
+    offsets = []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(data))
+        data += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    xref = len(data)
+    data += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    data += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    data += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1,
+        xref,
+    )
+    path.write_bytes(data)
+    return str(path)
+
+
+class TestPdfWithoutTextLayer:
+    @pytest.mark.parametrize(
+        "pages",
+        [
+            (IMAGE,),
+            (IMAGE_IN_FORM,),
+            (IMAGE, IMAGE),
+            (BLANK, IMAGE),
+        ],
+        ids=["one-image", "image-in-form", "all-images", "blank-and-image"],
+    )
+    @pytest.mark.parametrize("engine", ["simple", "auto"])
+    async def test_images_without_text_raise(self, tmp_path, pages, engine):
+        path = _write_pdf(tmp_path / "scan.pdf", *pages)
+        with patch("content_core.extraction.DOCLING_AVAILABLE", False):
+            with pytest.raises(FileOperationError) as exc_info:
+                await extract_content(
+                    file_path=path, config=ContentCoreConfig(document_engine=engine)
+                )
+        message = str(exc_info.value)
+        assert message.startswith(path)
+        assert "OCR" in message
+        assert "content-core[docling]" in message
+
+    async def test_blank_pdf_returns_empty_content(self, tmp_path):
+        path = _write_pdf(tmp_path / "blank.pdf", BLANK, BLANK)
+        result = await extract_pdf_file(path, ContentCoreConfig())
+        assert result.content == ""
+
+    @pytest.mark.parametrize(
+        "pages",
+        [(IMAGE, TEXT), (TEXT, IMAGE), (TEXT + b"\n" + IMAGE,)],
+        ids=["image-then-text", "text-then-image", "same-page"],
+    )
+    async def test_text_on_some_pages_is_returned(self, tmp_path, pages):
+        path = _write_pdf(tmp_path / "mixed.pdf", *pages)
+        result = await extract_pdf_file(path, ContentCoreConfig())
+        assert result.content == "Page text"

@@ -87,9 +87,6 @@ def summarize(content, context):
     except Exception as e:
         click.echo(f"Error: {e}", err=True)
         sys.exit(1)
-    if not result:
-        click.echo("Error: Summarization returned no result. Run with --debug for details.", err=True)
-        sys.exit(1)
     click.echo(result)
 
 
@@ -119,9 +116,9 @@ def config():
       firecrawl_api_url    Firecrawl API URL
       firecrawl_proxy      Firecrawl proxy mode: auto, basic, stealth (default: auto)
       firecrawl_wait_for   Firecrawl wait time in ms before extraction (default: 3000)
-      llm_model            LLM model for summarization (default: gpt-4o-mini)
+      llm_model            LLM model for summarization (default: gpt-5.4-mini)
       llm_provider         LLM provider (default: openai)
-      stt_model            Speech-to-text model (default: whisper-1)
+      stt_model            Speech-to-text model (default: gpt-transcribe)
       stt_provider         Speech-to-text provider (default: openai)
       stt_timeout          STT API timeout in seconds (default: 3600)
       summary_model        Override LLM model for summarization
@@ -283,8 +280,8 @@ async def _maybe_extract(content: str) -> str:
 
     if validators.url(content):
         result = await extract_content(url=content)
-        return result.content or content
+        return result.content
     if os.path.exists(content):
         result = await extract_content(file_path=content)
-        return result.content or content
+        return result.content
     return content

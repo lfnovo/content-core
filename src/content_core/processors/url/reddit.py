@@ -32,7 +32,6 @@ async def _fetch_reddit_json(url: str) -> dict:
     async with guarded_session() as session:
         async with session.get(
             guarded_request_url(json_url),
-            headers={"User-Agent": "content-core/2.0"},
             timeout=aiohttp.ClientTimeout(total=15),
         ) as resp:
             resp.raise_for_status()

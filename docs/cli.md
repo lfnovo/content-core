@@ -65,7 +65,7 @@ content-core summarize [OPTIONS] [CONTENT]
 ```
 
 **Arguments:**
-- `CONTENT` — Text to summarize (optional, reads from stdin if not provided)
+- `CONTENT` — Text, URL or file path to summarize (optional, reads from stdin if not provided). If there is no text to summarize, the command prints an error and exits with code 1
 
 **Options:**
 - `--context TEXT` — Context for summarization (e.g., "bullet points", "explain to a child")
@@ -173,9 +173,9 @@ content-core config delete llm_provider
 | `firecrawl_api_url` | Firecrawl API URL | `https://api.firecrawl.dev` |
 | `firecrawl_proxy` | Firecrawl proxy mode (`auto`, `basic`, `stealth`) | `auto` |
 | `firecrawl_wait_for` | Wait time in ms before extraction | `3000` |
-| `llm_model` | LLM model for summarization | `gpt-4o-mini` |
+| `llm_model` | LLM model for summarization | `gpt-5.4-mini` |
 | `llm_provider` | LLM provider | `openai` |
-| `stt_model` | Speech-to-text model | `whisper-1` |
+| `stt_model` | Speech-to-text model | `gpt-transcribe` |
 | `stt_provider` | Speech-to-text provider | `openai` |
 | `stt_timeout` | STT API timeout in seconds | `3600` |
 | `summary_model` | Override LLM model for summarization | — |

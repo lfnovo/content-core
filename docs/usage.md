@@ -38,6 +38,8 @@ summary = await content_core.summarize(text, context="executive summary")
 summary = await content_core.summarize(text, context="action items")
 ```
 
+Empty or whitespace-only text raises `InvalidInputError` without calling the model. If the model returns no text, or only its reasoning, `summarize` raises `ExternalServiceError`.
+
 ## Extraction by Source Type
 
 ### URLs
@@ -78,9 +80,11 @@ result = await content_core.extract_content(file_path="report.pdf", config=confi
 
 A path that does not exist raises `FileNotFoundError`. An Office or OpenDocument file
 that cannot be read, or a document Docling fails to convert or export, raises
-`FileOperationError`. If Docling needs a package that is not installed, as `odfdo` for
-OpenDocument files, it raises `ConfigurationError`. A text document without text returns
-empty content; an empty spreadsheet still returns its sheet headings:
+`FileOperationError`. So does a scanned PDF (images and no text) read without Docling,
+because the `simple` engine does not do OCR. If Docling needs a package that is not
+installed, as `odfdo` for OpenDocument files, it raises `ConfigurationError`. A text
+document without text returns empty content; an empty spreadsheet still returns its sheet
+headings:
 
 ```python
 import content_core
@@ -105,7 +109,7 @@ result = await content_core.extract_content(file_path="lecture.mp4")
 
 # With custom speech-to-text model
 from content_core import ContentCoreConfig
-config = ContentCoreConfig(audio_provider="openai", audio_model="whisper-1")
+config = ContentCoreConfig(audio_provider="groq", audio_model="whisper-large-v3")
 result = await content_core.extract_content(file_path="interview.mp3", config=config)
 ```
 
@@ -223,9 +227,9 @@ config = ContentCoreConfig(
     document_engine="docling",
     audio_concurrency=5,
     llm_provider="openai",
-    llm_model="gpt-4o-mini",
+    llm_model="gpt-5.4-mini",
     stt_provider="openai",
-    stt_model="whisper-1",
+    stt_model="gpt-transcribe",
     stt_timeout=3600,
     youtube_languages=["en", "pt"],
 )
@@ -242,9 +246,9 @@ CCORE_URL_ENGINE=firecrawl
 CCORE_DOCUMENT_ENGINE=auto
 CCORE_AUDIO_CONCURRENCY=5
 CCORE_LLM_PROVIDER=openai
-CCORE_LLM_MODEL=gpt-4o-mini
+CCORE_LLM_MODEL=gpt-5.4-mini
 CCORE_STT_PROVIDER=openai
-CCORE_STT_MODEL=whisper-1
+CCORE_STT_MODEL=gpt-transcribe
 CCORE_STT_TIMEOUT=3600
 CCORE_YOUTUBE_LANGUAGES=en,pt
 CCORE_YOUTUBE_COOKIES_FILE=/path/to/cookies.txt
@@ -307,7 +311,7 @@ Content Core uses [Esperanto](https://github.com/lfnovo/esperanto) as a unified 
 
 | Provider | LLM | STT | API Key |
 |----------|-----|-----|---------|
-| `openai` (default) | GPT-4o, GPT-4o-mini, etc. | Whisper | `OPENAI_API_KEY` |
+| `openai` (default) | GPT-4o, GPT-4o-mini, etc. | `gpt-transcribe` (default), etc. | `OPENAI_API_KEY` |
 | `anthropic` | Claude Sonnet, Claude Opus, etc. | — | `ANTHROPIC_API_KEY` |
 | `google` | Gemini models | — | `GOOGLE_API_KEY` |
 | `groq` | LLaMA, Mixtral, etc. | Whisper | `GROQ_API_KEY` |
@@ -342,16 +346,16 @@ Use `summary_model` to set a different model specifically for summarization whil
 ```bash
 # Via config file (persistent)
 content-core config set stt_provider openai
-content-core config set stt_model whisper-1
+content-core config set stt_model gpt-transcribe
 
 # Via environment variables (per-session)
 export CCORE_STT_PROVIDER=openai
-export CCORE_STT_MODEL=whisper-1
+export CCORE_STT_MODEL=gpt-transcribe
 ```
 
 ```python
 # Via Python API (per-call)
-config = ContentCoreConfig(stt_provider="openai", stt_model="whisper-1")
+config = ContentCoreConfig(stt_provider="openai", stt_model="gpt-transcribe")
 result = await content_core.extract_content(file_path="audio.mp3", config=config)
 ```
 
@@ -403,7 +407,7 @@ transcription fails.
 Override the speech-to-text provider and model per call:
 
 ```python
-config = ContentCoreConfig(audio_provider="openai", audio_model="whisper-1")
+config = ContentCoreConfig(audio_provider="groq", audio_model="whisper-large-v3")
 result = await content_core.extract_content(file_path="audio.mp3", config=config)
 ```
 

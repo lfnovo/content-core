@@ -149,7 +149,11 @@ def clean_pdf_text(text):
 
 
 async def _extract_text_from_pdf(pdf_path: str) -> str:
-    """Extract text from PDF using pdfplumber."""
+    """Extract text from PDF using pdfplumber.
+
+    Raises ``FileOperationError`` when no page has text and at least one has an
+    image: without OCR, a scan cannot be told from a page that is only a picture.
+    """
     def _extract():
         with pdfplumber.open(pdf_path) as pdf:
             full_text = []
@@ -171,7 +175,15 @@ async def _extract_text_from_pdf(pdf_path: str) -> str:
                 except Exception as e:
                     logger.debug(f"Table extraction failed on page {page_num + 1}: {e}")
                 full_text.append(page_text)
-            return clean_pdf_text("\n\n".join(full_text))
+            text = clean_pdf_text("\n\n".join(full_text))
+            if not text and any(page.images for page in pdf.pages):
+                raise FileOperationError(
+                    f"{pdf_path} has images but no text, so it needs OCR, which "
+                    "the simple engine does not do. Use CCORE_DOCUMENT_ENGINE=docling "
+                    "(install with: pip install content-core[docling]) or run OCR on "
+                    "the file first."
+                )
+            return text
     return await asyncio.get_event_loop().run_in_executor(None, _extract)
 
 
@@ -184,7 +196,7 @@ async def extract_pdf_file(file_path: str, config: ContentCoreConfig) -> Extract
             source_type="file",
             identified_type="application/pdf",
         )
-    except FileNotFoundError:
+    except (FileNotFoundError, FileOperationError):
         raise
     except Exception as e:
         raise FileOperationError(f"PDF extraction failed for {file_path}: {e}") from e
