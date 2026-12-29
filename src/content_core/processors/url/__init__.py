@@ -47,7 +47,7 @@ async def _fetch_url_mime_type(url: str) -> str:
 
 async def detect_remote_mime(url: str) -> str:
     """Detect MIME type of a remote URL via HEAD request."""
-    if "youtube.com" in url or "youtu.be" in url:
+    if is_youtube_url(url):
         return "youtube"
     try:
         mime = await _fetch_url_mime_type(url)
@@ -196,10 +196,13 @@ from content_core.processors.url.reddit import (
     is_reddit_post,
 )
 from content_core.processors.url.youtube import (
+    YOUTUBE_HOSTS,
     extract_youtube,
     get_best_transcript,
     get_video_title,
     extract_transcript_pytubefix,
+    is_youtube_host,
+    is_youtube_url,
 )
 
 __all__ = [
@@ -218,6 +221,9 @@ __all__ = [
     "to_typed_url_error",
     "extract_reddit",
     "is_reddit_post",
+    "YOUTUBE_HOSTS",
+    "is_youtube_host",
+    "is_youtube_url",
     "extract_youtube",
     "get_best_transcript",
     "get_video_title",

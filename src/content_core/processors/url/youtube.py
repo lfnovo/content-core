@@ -2,6 +2,7 @@ import http.cookiejar
 import os
 import re
 import ssl
+from urllib.parse import urlparse
 
 import aiohttp
 import requests
@@ -24,6 +25,32 @@ from content_core.logging import logger
 from content_core.common.state import ExtractionOutput
 
 ssl._create_default_https_context = ssl._create_unverified_context
+
+YOUTUBE_HOSTS = frozenset(
+    {
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
+        "youtu.be",
+    }
+)
+
+
+def is_youtube_host(hostname: str) -> bool:
+    """Return True if ``hostname`` is a supported YouTube host."""
+    return hostname.lower() in YOUTUBE_HOSTS
+
+
+def is_youtube_url(url: str) -> bool:
+    """Return True if ``url`` points to a supported YouTube host."""
+    if not url or not isinstance(url, str):
+        return False
+    try:
+        hostname = urlparse(url).hostname
+    except ValueError:
+        return False
+    return bool(hostname) and is_youtube_host(hostname)
 
 
 @retry_youtube()
