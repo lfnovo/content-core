@@ -16,9 +16,21 @@ from content_core.common.exceptions import (
     UnsupportedTypeException,
 )
 from content_core.common.messages import DOCLING_MISSING_MESSAGE
-from content_core.config import ContentCoreConfig
+from content_core.config import ContentCoreConfig, reset_default_config
 from content_core.extraction import _route_for_mime, check_file_support, extract_content
 from content_core.common.state import ExtractionOutput, FileSupport
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings(monkeypatch, tmp_path):
+    """Keep the developer's CCORE_* env vars and config file out."""
+    for var in list(os.environ):
+        if var.startswith("CCORE_"):
+            monkeypatch.delenv(var)
+    monkeypatch.setattr("content_core.config.CONFIG_FILE", tmp_path / "config.toml")
+    reset_default_config()
+    yield
+    reset_default_config()
 
 
 def _make_output(**kwargs) -> ExtractionOutput:
@@ -92,8 +104,7 @@ async def test_youtube_music_url_without_video_raises():
     ) as mock_url:
         with pytest.raises(InvalidInputError, match="video ID"):
             await extract_content(
-                url="https://music.youtube.com/playlist?list=PLabcdefghijklmnop",
-                config=ContentCoreConfig(youtube_cookies_file=None),
+                url="https://music.youtube.com/playlist?list=PLabcdefghijklmnop"
             )
         mock_url.assert_not_awaited()
 
