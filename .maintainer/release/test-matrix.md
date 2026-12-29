@@ -5,7 +5,7 @@ The risks every release of this repository checks. Each release starts from here
 | Check | Risk | How | What proves it worked | Needs | Who, and cost | When | Mandatory |
 |---|---|---|---|---|---|---|---|
 | Test suite | A regression in routing, configuration, errors, a processor, the CLI or MCP | `make test` | No failure on the candidate commit | Nothing | Agent, free | Before the GO | yes |
-| Python versions | Code that fails on a supported version | The Test workflow on the candidate | 3.10, 3.11 and 3.12 pass on that commit | GitHub | CI, free | Before the GO | yes |
+| Python versions | Code that fails on a supported version | The Test workflow on the candidate | 3.11, 3.12, 3.13 and 3.14 pass on that commit | GitHub | CI, free | Before the GO | yes |
 | Package gate | A wheel that installs and does not work, or leaks a file | "Package gate" in the runbook | Each point listed there, and the SHA-256 of both files | Network | Agent, free | Before the GO | yes |
 | Extras | An extra that no longer installs | "Package gate" in the runbook | Each one installs with the candidate wheel | Network, large downloads | Agent, free | Before the GO | yes |
 | Release workflow | A change that publishes early, or a wrong version | Read the triggers; run the version check with a tag that matches and one that does not | Only a published release uploads; the wrong tag is refused | Nothing | Agent, free | Before the GO | when a workflow or the Makefile changed |

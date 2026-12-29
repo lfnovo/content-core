@@ -28,7 +28,7 @@ Ideas go to [Ideas](https://github.com/lfnovo/content-core/discussions/new?categ
 
 ## Setup
 
-You need Python 3.10 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+You need Python 3.11 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
 uv sync --group dev
