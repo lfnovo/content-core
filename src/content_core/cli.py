@@ -121,7 +121,7 @@ def config():
       firecrawl_wait_for   Firecrawl wait time in ms before extraction (default: 3000)
       llm_model            LLM model for summarization (default: gpt-4o-mini)
       llm_provider         LLM provider (default: openai)
-      stt_model            Speech-to-text model (default: whisper-1)
+      stt_model            Speech-to-text model (default: gpt-transcribe)
       stt_provider         Speech-to-text provider (default: openai)
       stt_timeout          STT API timeout in seconds (default: 3600)
       summary_model        Override LLM model for summarization

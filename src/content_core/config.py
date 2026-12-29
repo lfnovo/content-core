@@ -82,7 +82,7 @@ class ContentCoreConfig(BaseSettings):
 
     # STT
     stt_provider: str = "openai"
-    stt_model: str = "whisper-1"
+    stt_model: str = "gpt-transcribe"
     stt_timeout: int = 3600
 
     # YouTube

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The default speech-to-text model is now `gpt-transcribe`, because OpenAI [shuts down `whisper-1`](https://developers.openai.com/api/docs/deprecations) on 2027-02-26 (#189). If you never set `stt_model`, audio and video transcripts will read differently; if you also use another `stt_provider` or your own OpenAI-compatible server, set `stt_model` to a model it serves.
 - Removed `pandas`, `jinja2` and `langdetect` from the dependencies; Content Core never imported them (#134). `pandas` no longer comes with a plain install. `jinja2` still arrives through `ai-prompter`, and `pandas` through the `docling` extra. Code that imported them through content-core's install must now declare them itself.
 - Raised the `pillow` floor to `>=13.0.0` on Python 3.11+, the first release with fixes for the advisories published in October and November 2026. Python 3.10 keeps `>=12.3.0`, since Pillow 13 needs 3.11, and remains exposed to those advisories. Content Core does not import Pillow; the floor protects `pdfplumber` and `python-pptx`, which do (#134).
 - MCP tools report failures with `isError: true` instead of a successful result (#142). This covers failed extractions and summaries, invalid arguments or settings, and a summary that comes back empty. Clients that looked for the `Error: ` prefix, which is gone, should read `isError`.
