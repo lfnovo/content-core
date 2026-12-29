@@ -87,6 +87,7 @@ The `document_engine` setting controls document processing. When set to `auto` (
 - Features:
   - Automatic table detection and conversion to markdown
   - Text cleaning (ligatures, whitespace, hyphenation normalization)
+  - Words separated only by a gap, with no space character, as in many LaTeX papers, are kept apart when the gap is wider than 0.15 of the font size. Text with widely spaced letters can come out with spaces inside words, and a number whose thousands are separated only by a gap comes out as `98 452`
 - Does not do OCR. A PDF with images and no text on any page, such as a scan, raises `FileOperationError`; use Docling for those. A PDF with neither text nor images returns empty content, and pages that are only images are left out when other pages have text
 
 ### EPUB
@@ -112,7 +113,8 @@ The `document_engine` setting controls document processing. When set to `auto` (
 ### XLSX
 
 - File: `document/xlsx.py`
-- Extracts data from Excel spreadsheets
+- Extracts data from Excel spreadsheets: one markdown table per worksheet, preceded by `# Sheet: <sheet name>`
+- Chart sheets have no cells and are skipped with a warning; a workbook with nothing else raises `FileOperationError`
 
 ### OpenDocument (ODT/ODS/ODP)
 
@@ -130,6 +132,7 @@ The `document_engine` setting controls document processing. When set to `auto` (
 - Supports PDF, DOCX, PPTX, XLSX, Markdown, AsciiDoc, HTML, CSV, and images
 - Configurable output format: markdown (default), HTML, or JSON
 - Provides richer structural parsing than the simple engine
+- With `docling_ocr` on (the default), a document without text raises `ConfigurationError` when Docling finds no OCR engine; install one with `pip install "docling[rapidocr]"`. This includes a blank PDF; turn `docling_ocr` off to accept documents without text. When OCR runs and finds nothing, markdown content is empty, and HTML and JSON keep the wrapper of an empty document
 - Converts one document at a time per process, in a thread of its own: concurrent Docling extractions wait for each other, and other extractions keep running
 
 ## Media Processors
@@ -167,7 +170,9 @@ Located in `src/content_core/processors/media/`.
 
 - File: `processors/text.py`
 - Handles direct text input
-- Automatically detects HTML content and converts it to markdown using markdownify
+- Detects HTML and converts it to markdown using markdownify. Text is treated as HTML only if it starts with a doctype or `<html>`, or contains at least two closed structural elements (for example `<p>...</p>`). Prose that merely quotes tags such as `<div>` or `<script>` is not converted
+- If a conversion would drop most of the visible text, a warning is logged and the original text is returned. An unclosed `<script>`, `<style>`, comment or tag is decisive on its own: the original text is kept even when the cut is past the midpoint. A self-closing raw-text tag such as `<script src="app.js"/>` (XHTML; the slash must be outside attribute values, so `<script src=app.js/>` stays open) is not an unclosed element. Visible text means letters and digits outside tags, where quoted attribute values (including a `>` inside quotes) are part of the tag and not text; comments, closed `<script>`/`<style>` elements and `<head>` are excluded from the expected retained-text count; link destinations and image alt text are not counted, while code blocks and inline code are
+- Detection and the loss check scan the text once and stay linear in its size, so those scans stay fast on hostile input with thousands of unclosed openers (conversion runs off the event loop, D-004)
 - Plain text passes through unchanged
 
 ## File Type Detection

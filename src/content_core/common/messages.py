@@ -13,3 +13,11 @@ DOCLING_MISSING_MESSAGE = (
     "Docling not installed. Install with: pip install content-core[docling] "
     "or use CCORE_DOCUMENT_ENGINE=simple to skip docling."
 )
+
+#: Docling found no text and had no OCR engine to look for it with.
+OCR_ENGINE_MISSING_MESSAGE = (
+    "Docling found no text in {source}, and no OCR engine to check whether it is "
+    'a scan. Install one with: pip install "docling[rapidocr]" or run OCR on the '
+    "file first. To accept a document without text, turn docling_ocr off "
+    "(CCORE_DOCLING_OCR=false)."
+)

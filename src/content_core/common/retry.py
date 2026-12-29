@@ -19,9 +19,12 @@ Usage:
 """
 
 import re
+import ssl
 from typing import Callable, Optional
+from urllib.error import URLError
 
 import aiohttp
+import requests
 import youtube_transcript_api as yta  # type: ignore
 from tenacity import (
     RetryError,
@@ -82,6 +85,23 @@ NON_RETRYABLE_EXCEPTIONS = (
 )
 
 
+def _wraps_certificate_failure(exception: BaseException) -> bool:
+    """Whether urllib or requests raised this for a certificate that failed.
+
+    Both use the same error for other TLS failures, such as a cut connection.
+    """
+    if isinstance(exception, URLError):  # urllib, used by pytubefix
+        return isinstance(exception.reason, ssl.SSLCertVerificationError)
+    if isinstance(exception, requests.exceptions.SSLError):
+        # youtube-transcript-api. The ``ssl`` error is below urllib3's own.
+        inner: Optional[BaseException] = exception
+        while inner is not None:
+            if isinstance(inner, ssl.SSLCertVerificationError):
+                return True
+            inner = inner.__cause__ or inner.__context__
+    return False
+
+
 def is_retryable_exception(exception: BaseException) -> bool:
     """
     Determine if an exception should trigger a retry.
@@ -90,6 +110,11 @@ def is_retryable_exception(exception: BaseException) -> bool:
     """
     # Never retry these - they indicate permanent failures
     if isinstance(exception, NON_RETRYABLE_EXCEPTIONS):
+        return False
+
+    # A certificate that failed verification fails again. ``ssl`` and aiohttp
+    # raise a ValueError for it, covered above.
+    if _wraps_certificate_failure(exception):
         return False
 
     # Always retry network-related errors

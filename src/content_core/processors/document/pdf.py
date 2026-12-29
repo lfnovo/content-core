@@ -57,6 +57,11 @@ def convert_table_to_markdown(table):
 
 SUPPORTED_PDF_TYPES = ["application/pdf"]
 
+# A gap wider than this fraction of the font size separates two words. Many PDFs
+# have no space characters, and pdfplumber's default, a fixed 3 points, is wider
+# than the gap between words in small text.
+WORD_GAP_RATIO = 0.15
+
 
 def clean_pdf_text(text):
     """
@@ -159,10 +164,12 @@ async def _extract_text_from_pdf(pdf_path: str) -> str:
             full_text = []
             logger.debug(f"Found {len(pdf.pages)} pages in PDF")
             for page_num, page in enumerate(pdf.pages):
-                page_text = page.extract_text() or ""
+                page_text = page.extract_text(x_tolerance_ratio=WORD_GAP_RATIO) or ""
                 # Table extraction
                 try:
-                    tables = page.extract_tables()
+                    tables = page.extract_tables(
+                        {"text_x_tolerance_ratio": WORD_GAP_RATIO}
+                    )
                     if tables:
                         logger.debug(f"Found {len(tables)} table(s) on page {page_num + 1}")
                         for table_num, table in enumerate(tables):

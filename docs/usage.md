@@ -38,6 +38,8 @@ summary = await content_core.summarize(text, context="executive summary")
 summary = await content_core.summarize(text, context="action items")
 ```
 
+Empty or whitespace-only text raises `InvalidInputError` without calling the model. If the model returns no text, or only its reasoning, `summarize` raises `ExternalServiceError`.
+
 ## Extraction by Source Type
 
 ### URLs
@@ -80,9 +82,10 @@ A path that does not exist raises `FileNotFoundError`. An Office or OpenDocument
 that cannot be read, or a document Docling fails to convert or export, raises
 `FileOperationError`. So does a scanned PDF (images and no text) read without Docling,
 because the `simple` engine does not do OCR. If Docling needs a package that is not
-installed, as `odfdo` for OpenDocument files, it raises `ConfigurationError`. A text
-document without text returns empty content; an empty spreadsheet still returns its sheet
-headings:
+installed, as `odfdo` for OpenDocument files, it raises `ConfigurationError`. It raises
+the same error for a document without text, such as a scan, when `docling_ocr` is on and
+Docling finds no OCR engine. A text document without text returns empty content; an
+empty spreadsheet still returns its sheet headings:
 
 ```python
 import content_core
@@ -117,6 +120,12 @@ result = await content_core.extract_content(file_path="interview.mp3", config=co
 result = await content_core.extract_content(url="https://www.youtube.com/watch?v=dQw4w9WgXcQ")
 print(result.content)  # Video transcript
 ```
+
+If the transcript cannot be read with `youtube-transcript-api`, the `pytubefix` fallback
+verifies HTTPS certificates with the root certificates of your Python. When Python has
+none, that fallback fails with `CERTIFICATE_VERIFY_FAILED`; point `SSL_CERT_FILE` to a
+bundle, such as the one `python -m certifi` prints. The error message lists the failures of
+both, so `CERTIFICATE_VERIFY_FAILED` can come after an `IpBlocked`.
 
 #### YouTube on blocked networks
 
@@ -186,6 +195,8 @@ result = await content_core.extract_content(
     content="<h1>Title</h1><p>Paragraph with <a href='url'>link</a></p>"
 )
 ```
+
+Text counts as HTML when it starts with a doctype or `<html>`, or contains at least two closed elements such as `<p>...</p>`. Plain text that only quotes tags (`use <div> and <span>`) is returned as-is, and so is any text whose conversion would lose most of its content (a warning is logged). Link URLs, image alt text and tag attributes do not count towards that content, so they cannot hide lost text.
 
 ## Configuration
 

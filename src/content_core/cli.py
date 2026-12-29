@@ -96,9 +96,6 @@ def summarize(content, context):
     except Exception as e:
         _report_error(e)
         sys.exit(1)
-    if not result:
-        click.echo("Error: Summarization returned no result. Run with --debug for details.", err=True)
-        sys.exit(1)
     click.echo(result)
 
 
@@ -298,8 +295,8 @@ async def _maybe_extract(content: str) -> str:
 
     if validators.url(content):
         result = await extract_content(url=content)
-        return result.content or content
+        return result.content
     if os.path.exists(content):
         result = await extract_content(file_path=content)
-        return result.content or content
+        return result.content
     return content
