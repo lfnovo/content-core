@@ -186,11 +186,15 @@ Run `content-core config --help` to see this list in the terminal.
 
 ## Global Options
 
-- `--debug` — Enable debug logging (place before the subcommand)
+- `--debug` — Enable debug logging, including the traceback when `extract` or `summarize` fails (place before the subcommand)
 
 ```bash
 content-core --debug extract "https://example.com"
 ```
+
+## Errors
+
+When `extract` or `summarize` fails, it prints `Error: <message>` on stderr, nothing on stdout, and exits with code 1. An invalid option value exits with code 2.
 
 ## Configuration
 

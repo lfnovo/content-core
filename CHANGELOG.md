@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The MCP tool `summarize_content` no longer reports unrelated errors as a missing API key (#171). Any message containing "auth", such as "Unknown author field", got the API key hint and lost the original error. The hint now appears only for API key and authentication errors, including the Anthropic and Mistral ones it missed, and always includes the original error.
 - YouTube: a language in `youtube_languages` also matches its regional captions (#177). With `["pt"]`, a video with captions in `ar`, `pt-BR` and `pt-PT` returned `ar`, the first of the list. An exact match still wins over a regional one of the same language or of a later one. A manual regional caption of an earlier language now wins over an exact match of a later one: with the default `en, es, pt`, `en-GB` is returned before `es`.
 - `music.youtube.com` links return the video's transcript, like any other YouTube link, instead of a notice that YouTube Music is not optimized for the browser (#180). A link without a video, such as a playlist, raises `InvalidInputError`, as it already does on `www.youtube.com`.
+- `content-core extract` prints `Error: <message>` on stderr and exits 1 when it fails, instead of a Python traceback (#204). `content-core summarize` does the same when it cannot extract the URL or file it was given. Run with `--debug` to see the traceback.
 
 ## [2.3.0] - 2026-11-07
 
