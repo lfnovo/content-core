@@ -1,6 +1,7 @@
 from functools import partial
 from typing import Optional
 
+from content_core.common.exceptions import ExternalServiceError, InvalidInputError
 from content_core.config import ContentCoreConfig
 from content_core.models import ModelFactory
 from content_core.templated_message import TemplatedMessageInput, templated_message
@@ -35,6 +36,16 @@ SUMMARY:"""
 async def summarize(
     content: str, context: str, config: Optional[ContentCoreConfig] = None
 ) -> str:
+    """Summarize content with the configured model.
+
+    Raises:
+        InvalidInputError: ``content`` is empty or only whitespace. The model is
+            not called: it could answer with invented text.
+        ExternalServiceError: The model returned no text.
+    """
+    if not content or not content.strip():
+        raise InvalidInputError("No content to summarize")
+
     model = ModelFactory.get_model("summary_model", config=config)
     templated_message_fn = partial(templated_message, model=model)
     response = await templated_message_fn(
@@ -43,4 +54,6 @@ async def summarize(
             data={"content": content, "context": context},
         )
     )
+    if not response or not response.strip():
+        raise ExternalServiceError("Summarization returned no result")
     return response

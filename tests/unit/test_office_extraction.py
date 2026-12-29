@@ -435,7 +435,9 @@ class TestDocxContent:
 # ---------------------------------------------------------------------------
 # pptx.py parsing, on real .pptx files written with python-pptx
 # ---------------------------------------------------------------------------
+from PIL import Image  # noqa: E402
 from pptx import Presentation as PowerPointPresentation  # noqa: E402
+from pptx.enum.shapes import MSO_SHAPE  # noqa: E402
 from pptx.util import Inches  # noqa: E402
 
 from content_core.processors.document.pptx import extract_pptx_content  # noqa: E402
@@ -475,10 +477,105 @@ class TestPptxContent:
             "| Region | Sales |\n| --- | --- |\n| EMEA | 4.2M \\| net |"
         )
 
+    async def test_shape_python_pptx_cannot_classify_keeps_its_text(self, tmp_path):
+        # Such a shape has no geometry of its own, and python-pptx raises
+        # NotImplementedError from its `shape_type`. It failed the whole deck.
+        prs = PowerPointPresentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[6])
+        group = slide.shapes.add_group_shape()
+        for shapes, text in ((slide.shapes, "On the slide"), (group.shapes, "In a group")):
+            shape = shapes.add_shape(
+                MSO_SHAPE.RECTANGLE, Inches(1), Inches(1), Inches(3), Inches(1)
+            )
+            shape.text_frame.text = text
+            shape._element.spPr.remove(shape._element.spPr.prstGeom)
+            with pytest.raises(NotImplementedError):
+                shape.shape_type
+        box = slide.shapes.add_textbox(Inches(1), Inches(3), Inches(3), Inches(1))
+        box.text_frame.text = "After them"
+        path = tmp_path / "deck.pptx"
+        prs.save(path)
+
+        content = await extract_pptx_content(str(path))
+
+        assert content == "\n# Slide 1\n\n\nIn a group\n\nOn the slide\n\nAfter them"
+
+    async def test_picture_in_the_title_placeholder_does_not_fail_the_deck(self, tmp_path):
+        # The picture takes the place of the title and has no `text`.
+        png = tmp_path / "logo.png"
+        Image.new("RGB", (10, 10), "red").save(png)
+        prs = PowerPointPresentation()
+        slide = prs.slides.add_slide(prs.slide_layouts[5])
+        title = slide.shapes.title._element
+        picture = slide.shapes.add_picture(str(png), Inches(1), Inches(1))._element
+        picture.nvPicPr.nvPr.append(title.nvSpPr.nvPr.ph)
+        title.getparent().remove(title)
+        assert not hasattr(slide.shapes.title, "text")
+        box = slide.shapes.add_textbox(Inches(1), Inches(3), Inches(3), Inches(1))
+        box.text_frame.text = "Below the picture"
+        path = tmp_path / "deck.pptx"
+        prs.save(path)
+
+        content = await extract_pptx_content(str(path))
+
+        assert content == "\n# Slide 1\n\n\nBelow the picture"
+
+
+# ---------------------------------------------------------------------------
+# xlsx.py parsing, on real .xlsx files written with openpyxl
+# ---------------------------------------------------------------------------
+from openpyxl import Workbook  # noqa: E402
+from openpyxl.chart import BarChart, Reference  # noqa: E402
+
+from content_core.processors.document.xlsx import extract_xlsx_content  # noqa: E402
+
+
+def _add_chart_sheet(wb, data, title, index=None):
+    chart = BarChart()
+    chart.add_data(Reference(data, min_col=2, min_row=1, max_row=2), titles_from_data=True)
+    wb.create_chartsheet(title, index).add_chart(chart)
+
+
+class TestXlsxContent:
+    async def test_chart_sheet_does_not_fail_the_workbook(self, tmp_path):
+        # A chart sheet has no cells: reading its rows failed every sheet.
+        wb = Workbook()
+        sales = wb.active
+        sales.title = "Sales"
+        sales.append(["Region", "Total"])
+        sales.append(["EMEA", 42])
+        notes = wb.create_sheet("Notes")
+        notes.append(["Checked"])
+        _add_chart_sheet(wb, sales, "First chart", 0)
+        _add_chart_sheet(wb, sales, "Middle chart", 2)
+        path = tmp_path / "chart.xlsx"
+        wb.save(path)
+
+        with patch("content_core.processors.document.xlsx.logger") as mock_logger:
+            content = await extract_xlsx_content(str(path))
+
+        assert [call.args[0] for call in mock_logger.warning.call_args_list] == [
+            "Skipping XLSX chart sheet 'First chart'",
+            "Skipping XLSX chart sheet 'Middle chart'",
+        ]
+        assert content == (
+            "\n# Sheet: Sales\n\n| Region | Total |\n| --- | --- |\n| EMEA | 42 |\n"
+            "\n# Sheet: Notes\n\n| Checked |\n| --- |"
+        )
+
+    async def test_only_chart_sheets_raises(self, tmp_path):
+        # Nothing could be read, so it must not look like an empty workbook.
+        wb = Workbook()
+        _add_chart_sheet(wb, wb.active, "Chart")
+        wb.remove(wb.active)
+        path = tmp_path / "only-chart.xlsx"
+        wb.save(path)
+
+        with pytest.raises(FileOperationError, match="no worksheet to read"):
+            await extract_xlsx_content(str(path))
+
 
 # --- a file that cannot be read raises instead of returning empty content ---
-
-from openpyxl import Workbook  # noqa: E402
 
 from content_core import extract_content  # noqa: E402
 

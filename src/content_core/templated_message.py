@@ -29,7 +29,9 @@ async def _execute_llm_call(model: LanguageModel, msgs: list) -> str:
     """Internal function to execute LLM call - wrapped with retry logic."""
     result = await model.achat_complete(msgs)
     msg = result.choices[0].message
-    return getattr(msg, "cleaned_content", None) or msg.content
+    # Empty when the model returned only its reasoning, which is not an answer.
+    cleaned = getattr(msg, "cleaned_content", None)
+    return msg.content if cleaned is None else cleaned
 
 
 async def templated_message(

@@ -113,7 +113,8 @@ The `document_engine` setting controls document processing. When set to `auto` (
 ### XLSX
 
 - File: `document/xlsx.py`
-- Extracts data from Excel spreadsheets
+- Extracts data from Excel spreadsheets: one markdown table per worksheet, preceded by `# Sheet: <sheet name>`
+- Chart sheets have no cells and are skipped with a warning; a workbook with nothing else raises `FileOperationError`
 
 ### OpenDocument (ODT/ODS/ODP)
 
