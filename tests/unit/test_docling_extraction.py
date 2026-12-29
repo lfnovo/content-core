@@ -346,25 +346,26 @@ class TestDoclingWithoutOcrEngine:
     @pytest.fixture
     def convert(self, monkeypatch):
         """Make conversions return ``text``, with or without an OCR engine."""
-        auto_ocr = pytest.importorskip("docling.models.stages.ocr.auto_ocr_model")
-        options = pytest.importorskip("docling.datamodel.pipeline_options")
-        accelerator = pytest.importorskip("docling.datamodel.accelerator_options")
-        document = pytest.importorskip("docling_core.types.doc.document")
+        # Not importorskip: a module that Docling moved must fail, not skip.
+        from docling.datamodel.accelerator_options import AcceleratorOptions
+        from docling.datamodel.pipeline_options import OcrAutoOptions
+        from docling.models.stages.ocr.auto_ocr_model import OcrAutoModel
+        from docling_core.types.doc.document import DocItemLabel, DoclingDocument
 
         def set_up(text="", engine=None, picture=False, ocr=True):
             for name in ("ocrmac", "nemotron_ocr", "onnxruntime", "rapidocr", "easyocr"):
                 monkeypatch.setitem(sys.modules, name, None)
-            model = auto_ocr.OcrAutoModel(
+            model = OcrAutoModel(
                 enabled=ocr,
                 artifacts_path=None,
-                options=options.OcrAutoOptions(),
-                accelerator_options=accelerator.AcceleratorOptions(),
+                options=OcrAutoOptions(),
+                accelerator_options=AcceleratorOptions(),
             )
             assert model._engine is None
             model._engine = engine
-            doc = document.DoclingDocument(name="doc")
+            doc = DoclingDocument(name="doc")
             if text:
-                doc.add_text(label=document.DocItemLabel.TEXT, text=text)
+                doc.add_text(label=DocItemLabel.TEXT, text=text)
             if picture:
                 doc.add_picture()
             converter = MagicMock()
@@ -380,9 +381,10 @@ class TestDoclingWithoutOcrEngine:
 
     @pytest.fixture(params=["pdf", "png"])
     def scan(self, request, tmp_path):
-        image = pytest.importorskip("PIL.Image")
+        from PIL import Image
+
         path = tmp_path / f"scan.{request.param}"
-        image.new("RGB", (100, 100), "white").save(path)
+        Image.new("RGB", (100, 100), "white").save(path)
         return str(path)
 
     @pytest.mark.parametrize("engine", ["docling", "auto"])
@@ -394,6 +396,7 @@ class TestDoclingWithoutOcrEngine:
             )
         assert scan in str(error.value)
         assert 'pip install "docling[rapidocr]"' in str(error.value)
+        assert "CCORE_DOCLING_OCR=false" in str(error.value)
 
     @pytest.mark.parametrize("fmt", ["markdown", "html", "json"])
     @pytest.mark.parametrize("picture", [False, True])
