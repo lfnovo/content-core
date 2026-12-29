@@ -1,10 +1,13 @@
 """Unit tests for CLI — mocked, no I/O."""
+import os
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from click.testing import CliRunner
 
+from content_core import NetworkError
 from content_core.cli import cli, _build_input, _get_content
+from content_core.config import reset_default_config
 
 
 class TestBuildInput:
@@ -188,6 +191,97 @@ class TestSummarizeCommand:
         ):
             result = runner.invoke(cli, ["summarize"], input="piped text")
             assert result.exit_code == 0
+
+
+class TestErrorOutput:
+    """A failure is one `Error:` line on stderr, not a traceback."""
+
+    @pytest.fixture(autouse=True)
+    def _isolated_settings(self, monkeypatch, tmp_path):
+        for name in list(os.environ):
+            if name.startswith("CCORE_"):
+                monkeypatch.delenv(name)
+        monkeypatch.delenv("LOGURU_LEVEL", raising=False)
+        monkeypatch.setattr("content_core.config.CONFIG_FILE", tmp_path / "config.toml")
+        reset_default_config()
+        yield
+        reset_default_config()
+
+    @pytest.fixture
+    def bad_pdf(self, tmp_path):
+        path = tmp_path / "bad.pdf"
+        path.write_bytes(b"%PDF-1.4\ngarbage")
+        return str(path)
+
+    @staticmethod
+    def _assert_clean_failure(result, message):
+        assert result.exit_code == 1
+        assert isinstance(result.exception, SystemExit)
+        assert result.stdout == ""
+        assert result.stderr.count("Error:") == 1
+        assert f"Error: {message}" in result.stderr
+        assert "Traceback" not in result.stderr
+
+    @pytest.mark.parametrize("fmt", ["text", "json"])
+    def test_extract_typed_error(self, bad_pdf, fmt):
+        result = CliRunner().invoke(
+            cli, ["extract", bad_pdf, "--engine", "simple", "--format", fmt]
+        )
+        self._assert_clean_failure(result, f"PDF extraction failed for {bad_pdf}: ")
+
+    def test_summarize_reports_extraction_error(self, bad_pdf, monkeypatch):
+        monkeypatch.setenv("CCORE_DOCUMENT_ENGINE", "simple")
+        with patch(
+            "content_core.content.summary.summarize", new_callable=AsyncMock
+        ) as summarize:
+            result = CliRunner().invoke(cli, ["summarize", bad_pdf])
+        self._assert_clean_failure(result, f"PDF extraction failed for {bad_pdf}: ")
+        summarize.assert_not_called()
+
+    def test_summarize_reports_url_extraction_error(self):
+        url = "https://example.com/page"
+        with patch(
+            "content_core.extraction.extract_content",
+            new_callable=AsyncMock,
+            side_effect=NetworkError(f"simple could not reach {url}"),
+        ) as extract, patch(
+            "content_core.content.summary.summarize", new_callable=AsyncMock
+        ) as summarize:
+            result = CliRunner().invoke(cli, ["summarize", url])
+        self._assert_clean_failure(result, f"simple could not reach {url}")
+        extract.assert_awaited_once_with(url=url)
+        summarize.assert_not_called()
+
+    @pytest.mark.parametrize("options", [[], ["--engine", "simple"]])
+    def test_extract_invalid_setting(self, monkeypatch, tmp_path, options):
+        """Settings are validated by the CLI with an option, in extract_content without."""
+        monkeypatch.setenv("CCORE_AUDIO_CONCURRENCY", "99")
+        source = tmp_path / "note.txt"
+        source.write_text("some text")
+        result = CliRunner().invoke(cli, ["extract", str(source), *options])
+        self._assert_clean_failure(result, "1 validation error for ContentCoreConfig")
+
+    def test_error_without_message_shows_its_type(self):
+        with patch(
+            "content_core.extraction.extract_content",
+            new_callable=AsyncMock,
+            side_effect=TimeoutError(),
+        ):
+            result = CliRunner().invoke(cli, ["extract", "some text"])
+        self._assert_clean_failure(result, "TimeoutError")
+
+    def test_debug_shows_the_traceback(self, bad_pdf):
+        result = CliRunner().invoke(
+            cli, ["--debug", "extract", bad_pdf, "--engine", "simple"]
+        )
+        assert result.exit_code == 1
+        assert "Traceback" in result.stderr
+        assert f"\nError: PDF extraction failed for {bad_pdf}: " in result.stderr
+
+    def test_invalid_option_is_still_a_usage_error(self):
+        result = CliRunner().invoke(cli, ["extract", "some text", "--engine", "bogus"])
+        assert result.exit_code == 2
+        assert "Usage:" in result.stderr
 
 
 class TestConfigCommands:

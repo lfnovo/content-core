@@ -15,9 +15,14 @@ async def extract_xlsx_content(file_path, max_rows=10000, max_cols=100):
             wb = load_workbook(file_path, data_only=True)
             content = []
 
-            for sheet in wb.sheetnames:
-                ws = wb[sheet]
-                content.append(f"\n# Sheet: {sheet}\n")
+            # A chart sheet holds a chart and no cells.
+            for chart_sheet in wb.chartsheets:
+                logger.warning(f"Skipping XLSX chart sheet {chart_sheet.title!r}")
+            if not wb.worksheets:
+                raise ValueError("no worksheet to read")
+
+            for ws in wb.worksheets:
+                content.append(f"\n# Sheet: {ws.title}\n")
 
                 # Get the maximum row and column with data
                 max_row = min(ws.max_row, max_rows)
