@@ -16,16 +16,21 @@ uvx content-core <command> [options]
 
 ## Commands
 
+When you omit the argument to `extract` or `summarize`, the command reads from
+stdin. Both decode piped input the same way as a `.txt` file, including UTF-8,
+UTF-16 with a byte order mark, and Windows-1252 as a fallback. They trim
+surrounding whitespace and report an error if no text remains.
+
 ### extract
 
 Extract content from a URL, file, or text.
 
 ```
-content-core extract [OPTIONS] SOURCE
+content-core extract [OPTIONS] [SOURCE]
 ```
 
 **Arguments:**
-- `SOURCE` — URL, file path, or text to extract from
+- `SOURCE` — URL, file path, or text to extract from (optional, defaults to stdin)
 
 **Options:**
 - `-f, --format [text|json]` — Output format (default: text)
@@ -42,6 +47,9 @@ content-core extract "https://example.com"
 
 # Extract from file
 content-core extract document.pdf
+
+# Read text from stdin
+content-core extract -f json < notes.txt
 
 # Extract with JSON output
 content-core extract --format json "https://example.com"
