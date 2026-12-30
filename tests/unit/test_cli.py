@@ -1,4 +1,5 @@
 """Unit tests for CLI — mocked, no I/O."""
+import io
 import os
 from unittest.mock import AsyncMock, patch
 
@@ -42,6 +43,21 @@ class TestGetContent:
     def test_exits_on_empty_content(self):
         with pytest.raises(SystemExit):
             _get_content("")
+
+    def test_already_decoded_stdin(self):
+        with patch("sys.stdin", io.StringIO("  café\n")):
+            assert _get_content(None) == "café"
+
+    @pytest.mark.parametrize("platform", ["linux", "win32"])
+    def test_preserves_stdin_line_endings(self, platform):
+        raw = b"one\r\ntwo\rthree\nfour\n"
+        newline = None if platform == "win32" else "\n"
+        with patch("content_core.cli.sys") as system:
+            system.platform = platform
+            system.stdin = io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8", newline=newline)
+            expected = system.stdin.read().strip()
+            system.stdin.seek(0)
+            assert _get_content(None) == expected
 
 
 class TestExtractCommand:
@@ -221,6 +237,16 @@ class TestErrorOutput:
         assert result.stderr.count("Error:") == 1
         assert f"Error: {message}" in result.stderr
         assert "Traceback" not in result.stderr
+
+    @pytest.mark.parametrize("command", ["extract", "summarize"])
+    def test_stdin_decode_error(self, command):
+        with patch(
+            "content_core.processors.text._decode_text_file",
+            side_effect=UnicodeError("unsupported charset"),
+        ), patch("content_core.content.summary.summarize", new_callable=AsyncMock) as summarize:
+            result = CliRunner().invoke(cli, [command], input=b"caf\xe9")
+        self._assert_clean_failure(result, "unsupported charset")
+        summarize.assert_not_called()
 
     @pytest.mark.parametrize("fmt", ["text", "json"])
     def test_extract_typed_error(self, bad_pdf, fmt):

@@ -55,17 +55,17 @@ def extract(source, fmt, engine, formulas, pictures, no_ocr):
     """
     from content_core.extraction import extract_content
 
-    if source is None:
-        if sys.stdin.isatty():
-            click.echo("Error: No source provided. Provide a source or pipe input.", err=True)
-            sys.exit(1)
-        source = sys.stdin.read().strip()
-        if not source:
-            click.echo("Error: Empty input.", err=True)
-            sys.exit(1)
-
-    inp = _build_input(source)
     try:
+        if source is None:
+            if sys.stdin.isatty():
+                click.echo("Error: No source provided. Provide a source or pipe input.", err=True)
+                sys.exit(1)
+            source = _read_stdin()
+            if not source:
+                click.echo("Error: Empty input.", err=True)
+                sys.exit(1)
+
+        inp = _build_input(source)
         config = _build_config(inp, engine, formulas=formulas, pictures=pictures, no_ocr=no_ocr)
         result = asyncio.run(extract_content(url=inp.url, file_path=inp.file_path, content=inp.content, config=config))
     except click.ClickException:
@@ -88,8 +88,8 @@ def summarize(content, context):
     """Summarize content using LLM with optional context."""
     from content_core.content.summary import summarize as summarize_fn
 
-    content = _get_content(content)
     try:
+        content = _get_content(content)
         # If content looks like a URL or file, extract first
         content = asyncio.run(_maybe_extract(content))
         result = asyncio.run(summarize_fn(content, context))
@@ -216,6 +216,20 @@ def _report_error(error):
     click.echo(f"Error: {error}" if str(error) else f"Error: {type(error).__name__}", err=True)
 
 
+def _read_stdin() -> str:
+    """Decode piped bytes like a text file, independent of the terminal encoding."""
+    from content_core.processors.text import _decode_text_file
+
+    if not hasattr(sys.stdin, "buffer"):  # Already decoded, e.g. StringIO.
+        return sys.stdin.read().strip()
+
+    text = _decode_text_file(sys.stdin.buffer.read())
+    if sys.platform == "win32":
+        # Reading bytes bypasses stdin's universal newline translation on Windows.
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+    return text.strip()
+
+
 def _get_content(content):
     """Get content from argument or stdin."""
     if content is None:
@@ -224,7 +238,7 @@ def _get_content(content):
                 "Error: No content provided. Provide content or pipe input.", err=True
             )
             sys.exit(1)
-        content = sys.stdin.read().strip()
+        content = _read_stdin()
     if not content:
         click.echo("Error: Empty input.", err=True)
         sys.exit(1)

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `content-core extract` and `content-core summarize` now decode piped input like a text file (#217). Non-UTF-8 text such as Windows-1252 could trigger a traceback or pass through as invalid bytes.
+
 ## [2.4.0] - 2026-12-29
 
 ### Changed
