@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A damaged `styles.xml`, `meta.xml`, `settings.xml`, or embedded object in an ODT, ODS or ODP file no longer prints XML to stdout with the `simple` engine (#197). Content Core now parses only `content.xml` instead of letting `odfpy` load unused parts that print parse errors to stdout; the document's content is still extracted, and a damaged `content.xml` still raises `FileOperationError`.
+
 ## [2.4.0] - 2026-12-29
 
 ### Changed

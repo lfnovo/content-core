@@ -5,8 +5,15 @@ from xml.sax import handler
 
 from defusedxml.sax import make_parser  # type: ignore
 from odf import teletype  # type: ignore
-from odf.namespaces import DRAWNS, PRESENTATIONNS, TABLENS, TEXTNS  # type: ignore
-from odf.opendocument import load  # type: ignore
+from odf.load import LoadParser  # type: ignore
+from odf.namespaces import (  # type: ignore
+    DRAWNS,
+    OFFICENS,
+    PRESENTATIONNS,
+    TABLENS,
+    TEXTNS,
+)
+from odf.opendocument import OpenDocument  # type: ignore
 
 from content_core.common.exceptions import FileOperationError
 from content_core.logging import logger
@@ -34,6 +41,11 @@ _TABLE_ROW_GROUPS = {
 }
 _DRAW_PAGE = (DRAWNS, "page")
 _NOTES = (PRESENTATIONNS, "notes")
+_BODY_ATTRS = {
+    (OFFICENS, "text"): "text",
+    (OFFICENS, "spreadsheet"): "spreadsheet",
+    (OFFICENS, "presentation"): "presentation",
+}
 
 
 def _elements(node):
@@ -158,17 +170,32 @@ def _odt_blocks(node):
 
 
 def _load(file_path):
-    """Load a document, raising if its ``content.xml`` is malformed.
+    """Load only ``content.xml`` from an OpenDocument archive.
 
-    odfpy catches that error, prints the XML to stdout and returns whatever it
-    read before it, so the part is parsed here first.
+    odfpy's ``load()`` also parses ``settings.xml``, ``meta.xml``,
+    ``styles.xml`` and embedded objects, and prints any SAX error in them to
+    stdout, even though the extractors never read those parts. Parsing ``content.xml`` directly with
+    defusedxml and odfpy's ``LoadParser`` keeps stdout clean without touching
+    process-global ``sys.stdout``, and raises if ``content.xml`` is malformed
+    or uses an undeclared namespace prefix.
     """
+    doc = OpenDocument("", add_generator=False)
+    doc._parsing = "content.xml"
     parser = make_parser()
     parser.setFeature(handler.feature_namespaces, True)
+    parser.setFeature(handler.feature_external_ges, False)
+    parser.setContentHandler(LoadParser(doc))
+    parser.setErrorHandler(handler.ErrorHandler())
     with zipfile.ZipFile(file_path) as archive:
         with archive.open("content.xml") as content:
             parser.parse(content)
-    return load(file_path)
+    del doc._parsing
+    for child in _elements(doc.body):
+        attr = _BODY_ATTRS.get(child.qname)
+        if attr:
+            setattr(doc, attr, child)
+            break
+    return doc
 
 
 async def _run_extraction(kind, file_path, extract):
