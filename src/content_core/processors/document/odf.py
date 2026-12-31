@@ -172,9 +172,9 @@ def _odt_blocks(node):
 def _load(file_path):
     """Load only ``content.xml`` from an OpenDocument archive.
 
-    odfpy's ``load()`` also parses ``settings.xml``, ``meta.xml`` and
-    ``styles.xml`` and prints any SAX error in them to stdout, even though the
-    extractors never read those parts. Parsing ``content.xml`` directly with
+    odfpy's ``load()`` also parses ``settings.xml``, ``meta.xml``,
+    ``styles.xml`` and embedded objects, and prints any SAX error in them to
+    stdout, even though the extractors never read those parts. Parsing ``content.xml`` directly with
     defusedxml and odfpy's ``LoadParser`` keeps stdout clean without touching
     process-global ``sys.stdout``, and raises if ``content.xml`` is malformed
     or uses an undeclared namespace prefix.

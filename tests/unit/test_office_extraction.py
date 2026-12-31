@@ -610,6 +610,27 @@ def _fixture_with_part(path, part, data_or_change):
     return path
 
 
+def _fixture_with_embedded_object(path, object_content):
+    """Copy the OpenDocument fixture and add a damaged embedded object."""
+    with (
+        zipfile.ZipFile(INPUT_CONTENT / f"file{path.suffix}") as source,
+        zipfile.ZipFile(path, "w") as target,
+    ):
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "META-INF/manifest.xml":
+                entries = (
+                    b'<manifest:file-entry manifest:full-path="Object 1/"'
+                    b' manifest:media-type="application/vnd.oasis.opendocument.text"/>'
+                    b'<manifest:file-entry manifest:full-path="Object 1/content.xml"'
+                    b' manifest:media-type="text/xml"/>'
+                )
+                data = data.replace(b"</manifest:manifest>", entries + b"</manifest:manifest>")
+            target.writestr(name, data)
+        target.writestr("Object 1/content.xml", object_content)
+    return path
+
+
 def _fixture_with_content_xml(path, change):
     """Copy the OpenDocument fixture of the same extension, changing its content.xml."""
     return _fixture_with_part(path, "content.xml", change)
@@ -665,6 +686,28 @@ class TestUnreadableOfficeFile:
             (lambda data: data[: len(data) // 2]) if part != "settings.xml" else broken_settings,
         )
 
+        result = await extract_content(
+            file_path=str(path), config=ContentCoreConfig(document_engine="simple")
+        )
+
+        assert capsys.readouterr().out == ""
+        assert result.content == baseline.content
+
+    @pytest.mark.parametrize("extension", ["odt", "ods", "odp"])
+    async def test_damaged_embedded_object_is_silent(
+        self, tmp_path, capsys, extension
+    ):
+        """A damaged part inside an embedded object must not print XML to stdout."""
+        baseline = await extract_content(
+            file_path=str(INPUT_CONTENT / f"file.{extension}"),
+            config=ContentCoreConfig(document_engine="simple"),
+        )
+        capsys.readouterr()
+
+        path = _fixture_with_embedded_object(
+            tmp_path / f"bad-object-{extension}.{extension}",
+            b'<?xml version="1.0"?><office:document-content',
+        )
         result = await extract_content(
             file_path=str(path), config=ContentCoreConfig(document_engine="simple")
         )
