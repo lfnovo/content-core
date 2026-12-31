@@ -15,7 +15,7 @@ The maintainer decides the number. A new format or an addition to the public API
 - **Library:** the public exceptions import, and `extract_content` on `tests/input_content/file.txt` returns its text.
 - **CLI:** `content-core --version` answers the candidate version, and the TXT and PDF extractions return the expected text, not only exit 0.
 - **MCP:** `serverInfo.version` in the `initialize` answer is the candidate version.
-- **Extras:** `docling`, `crawl4ai` and `langchain` each install with this wheel. That proves the install, not that the engine works.
+- **Extras:** `docling`, `crawl4ai` and `langchain` each install with this wheel, using pip in a clean environment. pip takes the newest versions the limits allow, not the ones in `uv.lock`, so a new release of a dependency can break them with no change here. For `docling`, also extract a scanned PDF, such as the one the OCR test in `tests/e2e/test_docling.py` makes, and check its text; it downloads models, so it needs an ok first. For the other two, this proves the install, not that the engine works.
 - **Sdist:** no local state or credentials. Hatch ignores the `export-ignore` in `.gitattributes`, so `.maintainer/` is in it.
 
 ## Checks that need an ok first

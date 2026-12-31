@@ -8,7 +8,7 @@ What each group of tests proves, what it needs and when to run it. The tests the
 | `tests/integration` | Real files in `tests/input_content/`, through the library and the CLI | Nothing | Every change: `make test` |
 | `.github/workflows/package.yml` | The built wheel: library, CLI and MCP server outside the checkout | Nothing | CI, on every PR to `main` |
 | `tests/e2e`, marked `e2e` | Real sites and real APIs | See below | Before a release: `make test-e2e` |
-| `tests/e2e`, marked `e2e_heavy` | Docling with its real models | Large downloads | When Docling changes: `make test-e2e-heavy` |
+| `tests/e2e`, marked `e2e_heavy` | Docling with its real models | Large downloads | When Docling or other dependencies change: `make test-e2e-heavy` |
 
 ## What each e2e file needs
 
