@@ -1,5 +1,6 @@
 """E2E tests for Docling extraction — require docling installed and may download large models."""
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -14,49 +15,83 @@ pytestmark = pytest.mark.e2e_heavy
 FIXTURE_PATH = Path(__file__).parent.parent / "input_content"
 
 
+@pytest.fixture(autouse=True)
+def default_config(tmp_path, monkeypatch):
+    """Ignore the developer's CCORE_* variables and config file."""
+    for var in list(os.environ):
+        if var.startswith("CCORE_"):
+            monkeypatch.delenv(var)
+    monkeypatch.setattr("content_core.config.CONFIG_FILE", tmp_path / "config.toml")
+
+
 @pytest.fixture
-def pdf_file():
-    path = FIXTURE_PATH / "file.pdf"
-    if not path.exists():
-        pytest.skip(f"Fixture file not found: {path}")
-    return str(path)
+def generation_cache(monkeypatch):
+    """Turn on the generation cache of the formula and picture models.
+
+    Their own settings turn it off, and transformers 4 follows them although
+    Docling asks for it. Without it, one formula takes about 45 minutes on a CPU
+    instead of one. transformers 5 does not need this: remove it with #103.
+    """
+    from transformers import GenerationMixin
+
+    generate = GenerationMixin.generate
+
+    def generate_with_cache(self, *args, **kwargs):
+        self.generation_config.use_cache = True
+        return generate(self, *args, **kwargs)
+
+    monkeypatch.setattr(GenerationMixin, "generate", generate_with_cache)
 
 
 @pytest.mark.asyncio
-async def test_docling_pdf_extraction(pdf_file):
+async def test_docling_pdf_extraction():
     """Test basic Docling PDF extraction with default settings."""
     config = ContentCoreConfig(document_engine="docling")
-    result = await extract_content(file_path=pdf_file, config=config)
+    result = await extract_content(
+        file_path=str(FIXTURE_PATH / "file.pdf"), config=config
+    )
 
     assert result.source_type == "file"
-    assert len(result.content) > 0
     assert "Buenos Aires" in result.content
 
 
 @pytest.mark.asyncio
-async def test_docling_with_formulas(pdf_file):
-    """Test Docling extraction with formula enrichment enabled."""
+async def test_docling_with_formulas(generation_cache):
+    """The quadratic formula on the page comes back as LaTeX.
+
+    Without the formula model, or when it fails, Docling still succeeds and
+    writes ``<!-- formula-not-decoded -->`` in its place.
+    """
     config = ContentCoreConfig(
         document_engine="docling",
         docling_formulas=True,
     )
-    result = await extract_content(file_path=pdf_file, config=config)
+    result = await extract_content(
+        file_path=str(FIXTURE_PATH / "formula.pdf"), config=config
+    )
 
-    assert result.source_type == "file"
-    assert len(result.content) > 0
+    assert "formula-not-decoded" not in result.content
+    assert "\\frac" in result.content
+    assert "\\sqrt" in result.content
 
 
 @pytest.mark.asyncio
-async def test_docling_with_vision(pdf_file):
-    """Test Docling extraction with vision enrichment enabled (image description + charts)."""
+async def test_docling_with_vision(generation_cache):
+    """The bar chart on the page comes back as a description and a table.
+
+    Its title and values are only in the picture. Without the models, or when
+    they fail, Docling still succeeds and writes only ``<!-- image -->``.
+    """
     config = ContentCoreConfig(
         document_engine="docling",
         docling_vision=True,
     )
-    result = await extract_content(file_path=pdf_file, config=config)
+    result = await extract_content(
+        file_path=str(FIXTURE_PATH / "chart.pdf"), config=config
+    )
 
-    assert result.source_type == "file"
-    assert len(result.content) > 0
+    assert "Sales" in result.content  # the description names the title
+    assert re.search(r"\|\s*Q4\s*\|\s*50\s*\|", result.content)  # the table
 
 
 @pytest.fixture
@@ -72,19 +107,8 @@ def scanned_pdf_file(tmp_path):
     return str(path)
 
 
-@pytest.fixture
-def default_config(tmp_path, monkeypatch):
-    """Ignore the developer's CCORE_* variables and config file."""
-    for var in list(os.environ):
-        if var.startswith("CCORE_"):
-            monkeypatch.delenv(var)
-    monkeypatch.setattr("content_core.config.CONFIG_FILE", tmp_path / "config.toml")
-
-
 @pytest.mark.asyncio
-async def test_docling_reads_scanned_pdf_with_rapidocr(
-    scanned_pdf_file, default_config, monkeypatch
-):
+async def test_docling_reads_scanned_pdf_with_rapidocr(scanned_pdf_file, monkeypatch):
     """OCR works with the installed Docling and RapidOCR versions.
 
     When the two are incompatible, Docling only logs "No OCR engine found" and
