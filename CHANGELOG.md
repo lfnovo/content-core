@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `extract_content_tool` reads a local file whose name starts with `http`, such as `http_notes.txt`, instead of raising `InvalidInputError` (#224). Only values that start with `http://` or `https://`, in any letter case, are treated as URLs.
+
 ## [2.4.0] - 2026-12-29
 
 ### Changed
@@ -20,7 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The default summary model is now `gpt-5.4-mini`, because OpenAI [shuts down `gpt-4o-mini`](https://developers.openai.com/api/docs/deprecations) on 2027-01-14 (#149). If you never set `llm_model` or `summary_model`, summaries will read differently and cost more per token; set one of them to choose another model.
 
 ### Fixed
-- `extract_content_tool` reads a local file whose name starts with `http`, such as `http_notes.txt`, instead of raising `InvalidInputError` (#224). Only values that start with `http://` or `https://`, in any letter case, are treated as URLs.
 - Plain text that quotes HTML tags is no longer converted as HTML (#105): text is treated as HTML only when it starts with a doctype or `<html>`, or contains at least two closed structural elements. If a conversion would drop most of the visible text, or the input has an unclosed `<script>`, `<style>`, comment or tag, the original text is kept and a warning is logged.
 - A corrupt DOCX, XLSX, PPTX, ODT, ODS or ODP raises `FileOperationError` (#167). With the simple engine, the first three returned empty content, which looked like an empty document, and the OpenDocument ones raised an untyped error. An ODS sheet or ODP slide that cannot be read is still skipped with a warning, unless none can be read. A missing DOCX or PPTX raises `FileNotFoundError` instead of an error of the parsing library. A failed Docling conversion raises `FileOperationError` too, and `ConfigurationError` when a package Docling needs for the format is not installed, such as `odfdo` for OpenDocument.
 - A scanned PDF raises `FileOperationError` with the `simple` engine, and with `auto` when Docling is not installed (#178). It returned empty content, the same as a blank PDF. The message says that the file needs OCR and how to install Docling; a PDF with neither text nor images still returns empty content.
