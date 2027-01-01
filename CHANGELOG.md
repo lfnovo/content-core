@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `extract_content_tool` reads a local file whose name starts with `http`, such as `http_notes.txt`, instead of raising `InvalidInputError` (#224). Only values that start with `http://` or `https://`, in any letter case, are treated as URLs.
+
 ## [2.4.0] - 2026-12-29
 
 ### Changed

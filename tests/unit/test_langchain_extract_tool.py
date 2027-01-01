@@ -38,7 +38,15 @@ async def test_missing_file_raises(tmp_path):
         )
 
 
-@pytest.mark.parametrize("url", ["http://example.com/a", "https://example.com/a"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://example.com/a",
+        "https://example.com/a",
+        "HTTP://example.com/a",
+        "HTTPS://example.com/a",
+    ],
+)
 async def test_url_is_extracted_as_a_url(url):
     output = ExtractionOutput(content="Text of the page.", source_type="url")
     with patch(
@@ -52,3 +60,17 @@ async def test_url_is_extracted_as_a_url(url):
     assert fetch.await_args.args[0] == url
     assert result["content"] == "Text of the page."
     assert result["source_type"] == "url"
+
+
+@pytest.mark.parametrize("filename", ["http_notes.txt", "https_report.md"])
+async def test_local_file_named_with_http_prefix_is_extracted_as_file(
+    tmp_path, monkeypatch, filename
+):
+    source = tmp_path / filename
+    source.write_text("Local file content.")
+    monkeypatch.chdir(tmp_path)
+
+    result = await extract_content_tool.ainvoke({"file_path_or_url": filename})
+
+    assert result["content"] == "Local file content."
+    assert result["source_type"] == "file"

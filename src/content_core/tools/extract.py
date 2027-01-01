@@ -16,7 +16,7 @@ async def extract_content_tool(file_path_or_url: str) -> Dict:
     Returns:
         Dict: Extracted content and metadata.
     """
-    if file_path_or_url.startswith("http"):
+    if file_path_or_url.lower().startswith(("http://", "https://")):
         result = await extract_content(url=file_path_or_url)
     else:
         result = await extract_content(file_path=file_path_or_url)
