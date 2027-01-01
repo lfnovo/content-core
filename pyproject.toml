@@ -1,17 +1,17 @@
 [project]
 name = "content-core"
-version = "2.3.0"
+version = "2.4.0"
 description = "Extract what matters from any media source. Available as Python Library, macOS Service, CLI and MCP Server"
 readme = "README.md"
 homepage = "https://github.com/lfnovo/content-core"
 authors = [
     { name = "LUIS NOVO", email = "lfnovo@gmail.com" }
 ]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
-    "aiohttp>=3.14.3",
+    "aiohttp>=3.14.4",
     "bs4>=0.0.2",
-    "esperanto>=2.29.0",
+    "esperanto>=2.30.0",
     "loguru>=0.7.3",
     "openpyxl>=3.1.5",
     "pdfplumber>=0.11.0",
@@ -25,16 +25,13 @@ dependencies = [
     "readability-lxml>=0.8.4.1",
     "firecrawl-py>=4.13.0",
     # Not imported by content-core: pdfplumber and python-pptx pull it in. Kept
-    # only as a security floor. Pillow 13 needs Python 3.11+, so 3.10 stays on
-    # 12.3.0 and remains exposed to the advisories fixed only in 13.0.0.
-    "pillow>=13.0.0; python_version >= '3.11'",
-    "pillow>=12.3.0; python_version < '3.11'",
+    # only as a security floor.
+    "pillow>=13.0.0",
     "pytubefix>=10.0.0",
     "fastmcp>=3.0.0",
     "tenacity>=9.0.0",
     "markdownify>=0.14.0",
     "pydantic-settings>=2.14.2",
-    "tomli>=2.0; python_version < '3.11'",
     "click>=8.3.3",
     "odfpy>=1.4.1",
     "defusedxml>=0.7.1",
@@ -42,7 +39,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-docling = ["docling>=2.137.0", "peft>=0.18.0", "transformers>=4.50,<5"]
+docling = [
+    "docling>=2.137.0",
+    "peft>=0.18.0",
+    # torch 2.16 cannot load RapidOCR's models, so OCR fails. Lift this when it
+    # is fixed: https://github.com/RapidAI/RapidOCR/issues/808
+    "torch<2.16",
+    "transformers>=4.50,<5",
+]
 crawl4ai = ["crawl4ai>=0.9.0"]
 langchain = ["langchain-core>=1.3.3"]
 

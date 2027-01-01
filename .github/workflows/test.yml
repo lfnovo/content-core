@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
       fail-fast: false
     env:
-      # Without this, uv follows .python-version and every job tests 3.10.
+      # Without this, uv follows .python-version and every job tests that version.
       UV_PYTHON: ${{ matrix.python-version }}
 
     steps:
